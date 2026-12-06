@@ -45,6 +45,8 @@ curl -s -X POST $FT/venues \
 
 Save `data.id` as `VENUE_ID`. A venue is optional. Skip it for an online event.
 
+If the workspace already has a venue for the same place (same name, ignoring case, accents and punctuation, and the same city or no city on one of the two), nothing is created: the existing venue comes back with `200` instead of `201`. Either way, `data.id` is the one to use.
+
   </Step>
   <Step title="Create the event with its first date">
 
@@ -100,6 +102,8 @@ curl -s -X POST $FT/events/$EVENT_ID/publish \
 ```
 
 Publishing needs at least one future date. Without one, it returns `409`. Once published, the event can be sold through the storefront and the public API.
+
+A paid event (any ticket type or price stage above 0) also needs the workspace's identity verification to be approved. Otherwise publishing returns `409 IDENTITY_VERIFICATION_REQUIRED`: a `DRAFT` event stays `DRAFT` and is queued, and it publishes automatically within about 5 minutes of the approval. A `CANCELLED` or `COMPLETED` event is not queued, so publish it again after the approval. The same code is returned when you add the first paid ticket type to an event that is already public, and in that case nothing is written.
 
 To publish later instead, call `POST /events/{id}/schedule` with `publishAt`, or with `saleStartsAt` to publish now and open sales at that instant. `DELETE /events/{id}/schedule` clears a pending schedule.
 

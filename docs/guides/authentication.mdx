@@ -145,7 +145,7 @@ curl https://admin.appfreeticket.com/api/v1/me \
 ## Revoke access
 
 - To revoke one integration, revoke its key. To log a machine out of the CLI, run `ft logout`, then revoke its "FreeTicket CLI" key.
-- To remove a person from a workspace, an `ADMIN` calls `DELETE /staff/{id}` (`ft staff delete <id>`). This ends their sessions in that workspace without deleting their account.
+- To remove a person from a workspace, an `ADMIN` calls `DELETE /staff/{id}` (`ft staff delete <id>`). This ends their sessions in that workspace without deleting their account. Only a `SUPER_ADMIN` can revoke, re-invite or change the role of a platform administrator or of an organization `OWNER`/`ADMIN`: anyone else gets `403 TARGET_ROLE_FORBIDDEN`. A `SUPER_ADMIN` revoking an `OWNER`/`ADMIN` of the organization gets `409 TARGET_IS_ORG_ADMIN`, because that person keeps access through the organization. Re-sending an invitation to an account that is already active returns `409 ACCOUNT_ALREADY_ACTIVE`.
 
 ## Keep keys safe
 

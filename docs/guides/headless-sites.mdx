@@ -1,0 +1,187 @@
+---
+title: Headless sites
+description: Build an artist's own site on the FreeTicket B2B API with an enterprise service key. Site configuration, raffles and forms, courtesy requests, newsletter, buyer community and live chat.
+seo:
+  title: "Headless sites: enterprise landing endpoints"
+---
+
+An artist or brand on an enterprise plan can run its **own site** (a landing on its own domain) on top of FreeTicket. The site's server calls the [B2B API](/reference/v1) with an **enterprise service API key**, and the organization always comes from that key, never from the request body.
+
+- Base URL: `https://admin.appfreeticket.com/api/v1`
+- Credential: the enterprise service key, as `Authorization: Bearer <key>` or `x-api-key`
+- Buyer actions add a **buyer session** in the `X-Customer-Session` header
+
+:::warning
+Call these endpoints from your server (a backend for frontend), never from the browser. The service key must not reach the client.
+:::
+
+## Endpoints
+
+| Method | Path | Buyer session | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/site` | No | Site configuration and public identity |
+| `GET` | `/raffles/{slug}` | No | Definition of a raffle or form |
+| `POST` | `/raffles/{slug}/entries` | No | Anonymous entry to a raffle or form |
+| `POST` | `/courtesy-requests` | No | Request a courtesy invitation |
+| `POST` | `/waitlist` | Optional | Join a per-city waitlist. With a session, the entry is linked to the buyer. |
+| `GET` · `POST` · `DELETE` | `/customer/newsletter` | Required | Newsletter status, subscribe, unsubscribe |
+| `GET` | `/customer/membership` | Required | The buyer's membership in this workspace |
+| `GET` | `/customer/community/*` | Optional | Feed, posts, comments, channels, meetups, buyer state |
+| `POST` · `DELETE` | `/customer/community/*` | Required | Comment, react, report, RSVP |
+| `GET` · `POST` | `/customer/lives/{id}/chat*` | Required | Live chat history, Realtime token, send a message |
+
+Each operation's full schema and error codes are in the [reference](/reference/v1).
+
+## Buyer session
+
+The buyer signs in on FreeTicket and comes back to your landing with a one-time token (single use, valid for 60 seconds). Your server exchanges it for a session token. This endpoint lives outside `/api/v1` and answers without the `data` envelope:
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/customer-auth/enterprise-exchange \
+  -H "Authorization: Bearer $FT_SERVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "token": "<slug>.<token>" }'
+```
+
+```json
+{
+  "session_token": "…",
+  "expires_at": "2026-12-13T15:00:00.000Z",
+  "customer": { "id": "…", "email": "laura@example.com", "name": "Laura Gómez", "email_verified": true }
+}
+```
+
+- The session is **dedicated to the key's workspace**. It is not the buyer's portal session. Send it as `X-Customer-Session` on `/api/v1/customer/*`, always with the same key: with another workspace's key, or with no key, it is an invalid session.
+- It expires 7 days after the exchange and does not slide. When it expires, restart the sign-in flow.
+- `503 SESSION_UNAVAILABLE` means the session couldn't be created. The one-time token is already consumed, so restart the sign-in flow.
+
+On `/customer/*`, a `503 SESSION_UNAVAILABLE` with `Retry-After` means the session couldn't be verified right now. Retry: it doesn't mean the session ended.
+
+## Site configuration
+
+`GET /site` returns what the site should render. Its minimum role is `VIEWER`.
+
+| Field | Meaning |
+| --- | --- |
+| `domain` | Bare host of the site, for example `example.com` |
+| `status` | Always `ACTIVE`. A workspace without an active site gets `404`. |
+| `config` | SiteConfig v1, always complete with defaults: which `modules` to show (`shows`, `membresias`, `enVivo`, `media`, `listaDeEspera`, `newsletter`, `tienda`, `comunidad`, `encuentros`, `formularios`), hero, SEO and FAQ |
+| `identity` | `name`, `bio`, `logoUrl` and `socials` (`instagram`, `tiktok`, `youtube`) |
+
+The artist edits all of it in the dashboard. A key restricted to specific events gets `403 EVENT_SCOPE_FORBIDDEN`.
+
+## Raffles and forms
+
+Raffles and forms need the organization to be on the Legend plan (`403` otherwise). `GET /raffles/{slug}` returns the definition: `kind` is `raffle` (a winner is drawn) or `form` (responses only), `status` is `open` or `closed`, plus the `fields` in form order and the `consents`. The email is not a field: always ask for it.
+
+| Field `type` | Answer in `answers` |
+| --- | --- |
+| `text`, `textarea`, `tel` | A string |
+| `number` | A number, within `min` and `max` |
+| `select`, `radio` | One option id from `options` |
+| `checkboxes` | An array of option ids, without duplicates |
+| `date` | `YYYY-MM-DD` |
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/v1/raffles/<slug>/entries \
+  -H "Authorization: Bearer $FT_SERVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "laura@example.com",
+    "answers": { "ciudad": "Bogotá", "dias": ["sabado", "domingo"] },
+    "consents": { "terminos": true }
+  }'
+```
+
+```json
+{ "data": { "entryId": "…", "createdAt": "2026-12-06T15:00:00.000Z" } }
+```
+
+- A `201` means the entry is stored. The entrant then gets a confirmation email.
+- One entry per email: a second one returns `409 ALREADY_ENTERED`. Emails are compared canonicalized (lowercase, no `+tag`, and on Gmail without dots).
+- A closed raffle returns `409 RAFFLE_CLOSED`.
+- Validation errors return `422 VALIDATION` with `error.fields`, one message per field id, `email` or consent id. Unknown keys and unknown option ids are rejected, and every required consent must be `true`.
+- Bodies over 64 KB return `413 PAYLOAD_TOO_LARGE`. Limited to 10 attempts per minute per email.
+
+## Courtesy requests
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/v1/courtesy-requests \
+  -H "Authorization: Bearer $FT_SERVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fullName": "Laura Gómez",
+    "email": "laura@example.com",
+    "companion": { "fullName": "Andrés Pérez" }
+  }'
+```
+
+```json
+{ "data": { "id": "…", "createdAt": "2026-12-06T15:00:00.000Z" } }
+```
+
+`fullName` takes 2 to 120 characters, and `companion` is optional. There is one request per organization and email, and the first one wins: a resubmit returns `409 CONFLICT` and leaves the existing request as it was. Limited to 120 requests per minute per key and 10 per minute per email. The organizer reviews the list and exports it from the dashboard. It is not readable through the API. From the terminal: `ft courtesy-requests create --data <json>`.
+
+## Newsletter
+
+`POST /customer/newsletter` subscribes the buyer to the workspace newsletter. It needs the service key **and** the buyer session, and the Legend plan. The body records explicit consent:
+
+```json
+{ "consent": true, "consentTextVersion": "2026-11-v1", "source": "footer" }
+```
+
+`consent` must be `true`, and `consentTextVersion` is the version of the text the buyer accepted. Subscribing is idempotent: it keeps one subscription, and after an unsubscribe it reactivates it. Each call records the new consent. `GET` and `DELETE` return `{ subscribed, subscribedAt }`. They work without a key too, with `?workspaceId=`.
+
+## Membership
+
+`GET /customer/membership` returns `active` and the buyer's `membership`. With no current membership, `membership` is the most recent one (expired, cancelled or pending payment) so the site can pick its call to action, and `null` if the buyer was never a member. When `status` is `ACTIVE` and `cancelledAt` is set, the buyer cancelled: there are no more charges, and access lasts until `expiresAt`.
+
+## Community
+
+Reads take the buyer session as optional. Without it, with an expired one, or for a buyer without a current membership, members-only posts come back redacted (`locked: true`). Writes (comment, delete their own comment, react, report, RSVP to a meetup) require the session.
+
+```bash
+curl -s "https://admin.appfreeticket.com/api/v1/customer/community/feed?limit=20" \
+  -H "Authorization: Bearer $FT_SERVICE_KEY" \
+  -H "X-Customer-Session: $SESSION"
+```
+
+The feed is newest first and uses cursor pagination (`page.nextCursor`). Filter with `channel=<slug>` from `GET /customer/community/channels`. Where the community is enabled, the pinned post comes first on the first page, on top of `limit`. Every response is `Cache-Control: private, no-store`. Limited to 1,200 requests per minute per key and 120 per minute per buyer, shared across `/customer/community/*`.
+
+## Live chat
+
+Whoever can watch a live stream can read its chat: a current member, the community's creator or, for a live tied to a show date, the holder of a confirmed ticket for that date. Anyone else gets `403 MEMBERSHIP_REQUIRED`, even when the live is public.
+
+- `GET /customer/lives/{id}/chat` returns the latest messages, oldest first (`limit` up to 200).
+- `POST /customer/lives/{id}/chat/token` returns a short-lived, read-only token for the browser to subscribe to the live's Realtime channel.
+- `POST /customer/lives/{id}/chat/messages` sends a message.
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/v1/customer/lives/<live-id>/chat/messages \
+  -H "Authorization: Bearer $FT_SERVICE_KEY" \
+  -H "X-Customer-Session: $SESSION" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{ "text": "¡Qué buena canción!" }'
+```
+
+```json
+{
+  "data": {
+    "message": {
+      "id": "…",
+      "authorId": "…",
+      "name": "Laura",
+      "text": "¡Qué buena canción!",
+      "sentAt": "2026-12-06T15:00:00.000Z",
+      "host": false
+    }
+  }
+}
+```
+
+- `Idempotency-Key` is required. A retry with the same key and the same text yields the same message, so nobody sees it twice. Use a new key for each new message.
+- The text is collapsed to one line, from 1 to 280 characters (`422 EMPTY` or `TOO_LONG`). The author's name comes from the session.
+- `403 BANNED` for a buyer expelled from the community, and `409 LIVE_NOT_ACTIVE` when the live is not on air.
+- `502 SEND_FAILED` means nothing was stored: retry with the same key.
+- At most one message per second per buyer and live, and 20 per minute per buyer.

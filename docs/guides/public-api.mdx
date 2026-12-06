@@ -23,7 +23,7 @@ Your integration never handles card data. `POST /orders` returns a payment link,
 | `GET` | `/events/{slug}` | Event detail: description, dates, venue, prices from |
 | `GET` | `/events/{slug}/availability` | Live stock per date and ticket type |
 | `POST` | `/orders` | Create an order and get the payment link |
-| `GET` | `/orders/{id}` | Order status, plus ticket codes once paid |
+| `GET` | `/orders/{id}` | Order status, plus its tickets once paid |
 | `POST` | `/tickets/{code}/resend` | Resend the ticket email to the buyer |
 
 ## Buy flow
@@ -81,7 +81,9 @@ Use `expiresAt` exactly as returned. Don't recompute it on the client. After tha
 curl -s https://appfreeticket.com/api/public/orders/<orderId>
 ```
 
-`status` is `pending`, `paid`, `expired` or `cancelled`. While the order is `pending`, `expiresAt` is repeated so you can resume a countdown after a reload. Once it is `paid`, `tickets[]` lists the issued ticket codes, and the buyer receives the tickets by email.
+`status` is `pending`, `paid`, `expired` or `cancelled`. While the order is `pending`, `expiresAt` is repeated so you can resume a countdown after a reload. Once it is `paid`, `tickets[]` lists the issued tickets, and the buyer receives them by email.
+
+Each ticket's `ticketCode` stays `null` until the event starts in 72 hours or less, the same rule as the buyer portal. Before that, show when the code becomes available and fetch the order again later.
 
   </Step>
 </Steps>
