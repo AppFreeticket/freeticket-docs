@@ -5,7 +5,7 @@ seo:
   title: FreeTicket CLI command reference
 ---
 
-Each command calls one [B2B API](/reference/v1) operation and needs the same minimum role in the target workspace. This page matches `@freeticket/cli` 0.14. Run `ft <command> --help` for the exact flags of your installed version.
+Each command calls one [B2B API](/reference/v1) operation and needs the same minimum role in the target workspace. This page matches `@freeticket/cli` 0.15. Run `ft <command> --help` for the exact flags of your installed version.
 
 ## Shared flags
 
@@ -161,8 +161,8 @@ Exports return up to 5,000 rows. Add `--csv` for spreadsheets.
 
 | Command | Role | Purpose |
 | --- | --- | --- |
-| `ft settlements list` | ADMIN | Payouts to the organizer. Filters: `--event`, `--status <SENT\|AWAITING_PAYMENT\|PAID>` |
-| `ft settlements get <id>` | ADMIN | One settlement |
+| `ft settlements list` | ADMIN | Payouts to the organizer. Filters: `--event`, `--status <SENT\|AWAITING_PAYMENT\|PAID>`, `--kind <EVENT\|MEMBERSHIP>` (default: both) |
+| `ft settlements get <id>` | ADMIN | One settlement. On `MEMBERSHIP` settlements, `vatAmount` is the VAT included in `grossAmount` (`null` on `EVENT`). |
 | `ft settlements document <id>` | ADMIN | Signed download URL for the settlement PDF, valid for 5 minutes. `--proof <fileName>` downloads a payment proof instead. |
 
 ## Merch store
@@ -186,6 +186,12 @@ ft merch products create --name "Camiseta gira 2026" --price 90000 --sizes S,M,L
 | --- | --- | --- |
 | `ft waitlist list` | ADMIN | Per-city waitlist entries of an enterprise landing, with personal data. Filter with `--city <name>`. |
 | `ft waitlist create --data <json>` | ADMIN | Add an entry. Needs an enterprise service key. |
+
+## Courtesy requests
+
+| Command | Credential | Purpose |
+| --- | --- | --- |
+| `ft courtesy-requests create --data <json>` | Enterprise service key | Request a courtesy invitation from an enterprise landing. One per email: a resubmit returns `409`. See [Headless sites](/guides/headless-sites#courtesy-requests). |
 
 ## Content
 

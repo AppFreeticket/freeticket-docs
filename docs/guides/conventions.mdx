@@ -39,6 +39,8 @@ Every error from `/api/v1` and `/api/public` is JSON with the same shape, never 
 | `retryable` | `true` when repeating the **same** request may succeed. Set by the server. |
 | `details` | Optional context. On `422` it lists each invalid field with its `path`. |
 
+One exception: `POST /raffles/{slug}/entries` answers validation failures with `422 VALIDATION` and an `error.fields` object (`{ [fieldId | "email" | consentId]: message }`) instead of `details`, so a form can show each message next to its field.
+
 | Status | Default `code` | When |
 | --- | --- | --- |
 | `400` | `BAD_REQUEST` | Malformed request |
@@ -50,7 +52,7 @@ Every error from `/api/v1` and `/api/public` is JSON with the same shape, never 
 | `429` | `RATE_LIMITED` | Too many requests. See [Rate limits](#rate-limits). |
 | `5xx` | `INTERNAL_ERROR`, `UNAVAILABLE` | Server or upstream failure |
 
-Many `409`s carry a specific `code` that tells you what to do next. For example, `SALE_ALREADY_CHECKED_IN` when cancelling a sale whose tickets were already used at the door, or `EVENT_HAS_SALES` when deleting an event that has paid sales (cancel it with `POST /events/{id}/cancel` instead). Each operation lists its codes in the [reference](/reference/v1). New codes can appear in a minor version, so treat an unknown `code` like its status.
+Many `409`s carry a specific `code` that tells you what to do next. For example, `SALE_ALREADY_CHECKED_IN` when cancelling a sale whose tickets were already used at the door, or `EVENT_HAS_SALES` when deleting an event that has paid sales (cancel it with `POST /events/{id}/cancel` instead), or `SEAT_NOT_AVAILABLE` on `POST /sales` when another live sale already claims one of the requested seats (`details.seat` names it, and nothing is created). Each operation lists its codes in the [reference](/reference/v1). New codes can appear in a minor version, so treat an unknown `code` like its status.
 
 :::tip
 A `404` on a resource you know exists usually means the request ran against a different workspace. Check the `X-Workspace-Id` header against `GET /me`.
@@ -110,7 +112,7 @@ RateLimit: "<policy>";r=<remaining>;t=<seconds until reset>
 | API | Endpoints with RateLimit headers |
 | --- | --- |
 | Public | `POST /orders` (per client IP), `POST /tickets/{code}/resend` (1 per minute per ticket code) |
-| B2B | `POST /auth/signup`, `POST /customer/auth/request` and `/verify` (per client IP), and the buyer-session order and purchase-session endpoints under `/customer` |
+| B2B | `POST /auth/signup`, `POST /customer/auth/request` and `/verify` (per client IP), the buyer-session order and purchase-session endpoints under `/customer`, and the buyer community endpoints under `/customer/community/*` (per key and per buyer) |
 
 Other endpoints can answer `429` without these headers. The counters are fixed windows kept per server instance, so treat the numbers as pacing hints, not as an account quota.
 
@@ -142,6 +144,8 @@ curl -X POST $FT/sales \
 Send one on every sale your client might retry, for example after a timeout. A key longer than 255 characters returns `422` rather than being silently ignored.
 
 `POST /merch/orders` accepts the same header, unique per store. A replay returns the original order without reserving stock again, and only to the same buyer: reusing the key for another buyer returns `422 IDEMPOTENCY_KEY_REUSED`. `POST /waitlist` is idempotent on city and contact without a header: the first call returns `201` with `created: true`, and repeats return `200` with `created: false`.
+
+`POST /customer/lives/{id}/chat/messages` **requires** `Idempotency-Key` (`422 IDEMPOTENCY_KEY_REQUIRED` without it). The message id is derived from the key and the normalized text, so a retry with the same key and text never posts the message twice. See [Headless sites](/guides/headless-sites#live-chat).
 
 ## Dates, money and time zones
 

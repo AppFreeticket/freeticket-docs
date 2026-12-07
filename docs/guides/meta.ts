@@ -8,5 +8,6 @@ export default defineMeta({
     "conventions",
     "webhooks",
     "public-api",
+    "headless-sites",
   ],
 });
