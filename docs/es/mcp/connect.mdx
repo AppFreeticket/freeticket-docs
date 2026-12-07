@@ -1,0 +1,122 @@
+---
+title: Conecta un cliente
+description: Conecta el servidor MCP de FreeTicket a Claude, Claude Code, ChatGPT, Cursor o cualquier cliente MCP remoto por Streamable HTTP, con inicio de sesión OAuth.
+seo:
+  title: Conecta Claude, ChatGPT o Cursor por MCP
+---
+
+Todos los clientes usan la misma URL del servidor:
+
+```text
+https://mcp.appfreeticket.com/mcp
+```
+
+Al conectarte, el cliente abre una página de inicio de sesión de FreeTicket. Elige **Continue with FreeTicket**, inicia sesión con tu cuenta de siempre y aprueba. La conexión llega a todos los workspaces de tu cuenta, y no hay key que copiar. Marca **Read only** en esa página si el asistente solo debe leer. Consulta [Credenciales](/mcp/authentication) para las demás opciones.
+
+<Tabs>
+  <Tab title="Claude (claude.ai y escritorio)">
+
+<Steps>
+  <Step title="Agrega un conector personalizado">
+    Abre **Settings → Connectors → Add custom connector**.
+  </Step>
+  <Step title="Ingresa la URL del servidor">
+    Llámalo `FreeTicket` y usa `https://mcp.appfreeticket.com/mcp`. Deja vacíos el client ID y el secret de OAuth: el servidor registra el cliente automáticamente.
+  </Step>
+  <Step title="Conecta y aprueba">
+    Elige **Connect**, inicia sesión en FreeTicket, aprueba y activa el conector en tu chat.
+  </Step>
+</Steps>
+
+  </Tab>
+  <Tab title="Claude Code">
+
+```bash
+claude mcp add --transport http freeticket https://mcp.appfreeticket.com/mcp
+```
+
+Luego ejecuta `/mcp` dentro de Claude Code, selecciona `freeticket` y autentícate en el navegador.
+
+En una máquina sin interfaz ni navegador, ejecuta el servidor localmente por stdio con una API key. El servidor alojado no acepta API keys. Consulta [Stdio local](/mcp/authentication#local-stdio).
+
+O instala el plugin de FreeTicket, que agrega el servidor y las [skills para agentes](/mcp/skills) juntos:
+
+```text
+/plugin marketplace add AppFreeticket/agent-skills
+/plugin install freeticket@freeticket
+```
+
+  </Tab>
+  <Tab title="ChatGPT">
+
+<Steps>
+  <Step title="Activa el modo desarrollador">
+    En la configuración de ChatGPT, activa el modo desarrollador para conectores. Tu plan y tu workspace deben permitir conectores personalizados.
+  </Step>
+  <Step title="Crea el conector">
+    Agrega un conector nuevo con la URL `https://mcp.appfreeticket.com/mcp` y autenticación OAuth.
+  </Step>
+  <Step title="Inicia sesión">
+    Aprueba el acceso en la página de FreeTicket. Si no aparecen herramientas enseguida, actualiza el conector.
+  </Step>
+</Steps>
+
+  </Tab>
+  <Tab title="Cursor">
+
+Agrega el servidor a `~/.cursor/mcp.json` (todos los proyectos) o `.cursor/mcp.json` (un proyecto):
+
+```json
+{
+  "mcpServers": {
+    "freeticket": {
+      "url": "https://mcp.appfreeticket.com/mcp"
+    }
+  }
+}
+```
+
+Cursor abre el inicio de sesión de FreeTicket la primera vez que usa el servidor. El servidor alojado no acepta una API key en `headers`. Para usar una key, ejecuta el servidor localmente por [stdio](/mcp/authentication#local-stdio).
+
+  </Tab>
+  <Tab title="Otros clientes">
+
+Funciona cualquier cliente que soporte servidores MCP remotos por **Streamable HTTP**:
+
+- **Clientes con OAuth:** apúntalos a `https://mcp.appfreeticket.com/mcp`. El servidor soporta descubrimiento (RFC 9728 y RFC 8414), registro dinámico de clientes (RFC 7591) y authorization code con PKCE.
+- **Clientes sin OAuth, scripts y CI:** ejecuta el servidor localmente por [stdio](/mcp/authentication#local-stdio) con `FT_API_KEY`. El servidor alojado responde `401 invalid_token` a una API key en crudo.
+- **Agentes del lado del comprador, sin cuenta:** usa `https://mcp.appfreeticket.com/mcp/public`.
+
+Para probar desde la línea de comandos:
+
+```bash
+curl -X POST https://mcp.appfreeticket.com/mcp/public \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+  </Tab>
+</Tabs>
+
+## Pruébalo [#try-it]
+
+Una vez conectado, pregúntale a tu asistente:
+
+- "¿Quién soy en FreeTicket y a qué workspaces tengo acceso?"
+- "Lista mis eventos publicados y sus próximas fechas."
+- "¿Cómo fueron las ventas en los últimos 30 días?"
+- "Muéstrame el inventario del próximo evento, por tipo de boleta."
+- "Busca eventos de comedia en Bogotá este mes."
+
+## Solución de problemas [#troubleshooting]
+
+| Síntoma | Causa probable |
+| --- | --- |
+| Solo aparecen herramientas `public_*` | Te conectaste a `/mcp/public` |
+| Aparecen herramientas de workspace pero devuelven `401` | El cliente no completó el inicio de sesión en `/mcp`. Conéctate o reconéctate. |
+| Una herramienta de escritura devuelve `403` | Tu rol en ese workspace no alcanza |
+| Faltan las herramientas de escritura | La conexión es de solo lectura. Reconéctate sin **Read only**. |
+| Una lista llega vacía | La conexión está fijada a otro workspace, o un argumento `workspace` la acotó. Pídele al asistente que llame a `whoami`. |
+| `401` después de un tiempo | La key detrás de la conexión fue revocada, o la sesión llegó a su límite de 90 días. Reconéctate. |
+| `429` | Demasiadas peticiones anónimas desde tu IP. Espera lo que indica `Retry-After`. |

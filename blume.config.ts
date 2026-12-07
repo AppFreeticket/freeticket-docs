@@ -20,13 +20,26 @@ export default defineConfig({
   // "Last updated" dates, also emitted as dateModified in the JSON-LD. Full
   // dates on Vercel need VERCEL_DEEP_CLONE=true (the build warns otherwise).
   lastModified: "git",
+  // English stays at the root; Spanish lives under docs/es/ and pages that are
+  // not translated yet fall back to English (canonical to the English page).
+  i18n: {
+    defaultLocale: "en",
+    locales: [
+      { code: "en", label: "English" },
+      {
+        code: "es",
+        label: "Español",
+        style: "Neutral Latin American Spanish (Colombia), tú, technical but plain",
+      },
+    ],
+  },
   navigation: {
     tabs: [
-      { label: "Guides", path: "/guides", icon: "book" },
+      { label: { en: "Guides", es: "Guías" }, path: "/guides", icon: "book" },
       { label: "CLI", path: "/cli", icon: "terminal" },
       { label: "MCP", path: "/mcp", icon: "sparkles" },
-      { label: "B2B API", path: "/reference/v1", icon: "code" },
-      { label: "Public API", path: "/reference/public", icon: "globe" },
+      { label: { en: "B2B API", es: "API B2B" }, path: "/reference/v1", icon: "code" },
+      { label: { en: "Public API", es: "API pública" }, path: "/reference/public", icon: "globe" },
     ],
   },
   seo: {

@@ -1,0 +1,54 @@
+---
+title: Resumen
+description: Las dos APIs de boletería de FreeTicket, la API REST B2B para organizadores y la API anónima de la tienda para compradores, y el modelo que comparten.
+seo:
+  title: "API REST de boletería para eventos: B2B y tienda"
+---
+
+FreeTicket tiene dos APIs HTTP. Elige según **quién hace la llamada**.
+
+| | API B2B | API pública de la tienda |
+| --- | --- | --- |
+| URL base | `https://admin.appfreeticket.com/api/v1` | `https://appfreeticket.com/api/public` |
+| Quién llama | Un organizador, venue o artista que opera su workspace | Un comprador, o un agente que actúa por él |
+| Autenticación | API key, ligada a un usuario y sus workspaces | Ninguna (con una excepción para sillas numeradas) |
+| Alcance | Todo lo de tu workspace: eventos, ventas, boletas, informes… | Eventos publicados, disponibilidad, órdenes |
+| Referencia | [/reference/v1](/reference/v1) | [/reference/public](/reference/public) |
+| Versionado | En la ruta (`/api/v1`) | Antes de 1.0, no va en la ruta |
+
+El [CLI](/cli) y el [servidor MCP](/mcp) son clientes de estas mismas APIs, así que las reglas de esta página también aplican a ellos.
+
+## Modelo principal [#core-model]
+
+Un **workspace** es la cuenta de un organizador, venue o artista. Dentro de él:
+
+- Un **evento** tiene una o más **fechas** (funciones). Cada fecha tiene su propia hora de inicio y su zona horaria IANA.
+- Un **tipo de boleta** pertenece a una fecha del evento y tiene precio, moneda y aforo.
+- Una **venta** es una orden. Tiene ítems, y cada ítem genera **boletas** individuales, identificadas por un código de boleta (el contenido del QR).
+- Los **planes de membresía** controlan las preventas y las boletas exclusivas para miembros.
+- Las **liquidaciones** son los pagos que FreeTicket le gira al organizador después de un evento.
+
+Los montos son números en la `currency` del recurso (normalmente `COP`). Las fechas y horas van en ISO 8601 y UTC.
+
+## Guías [#guides]
+
+<CardGroup cols={2}>
+  <Card title="Autenticación" href="/guides/authentication" icon="key-round">
+    API keys, scopes, roles y el header del workspace.
+  </Card>
+  <Card title="Inicio rápido" href="/guides/quickstart" icon="rocket">
+    Crea un evento, ponlo a la venta y sigue las ventas, de principio a fin.
+  </Card>
+  <Card title="Errores, paginación y límites" href="/guides/conventions" icon="list-checks">
+    El sobre de respuesta, la paginación por cursor, los límites de tasa, el versionado y la idempotencia.
+  </Card>
+  <Card title="Webhooks" href="/guides/webhooks" icon="webhook">
+    Registra endpoints y verifica las entregas firmadas.
+  </Card>
+  <Card title="API pública de la tienda" href="/guides/public-api" icon="store">
+    Vende desde tu propio sitio o agente sin API key.
+  </Card>
+  <Card title="Sitios headless" href="/guides/headless-sites" icon="layout-template">
+    Opera el sitio propio de un artista con una service key enterprise: rifas, newsletter, comunidad y chat en vivo.
+  </Card>
+</CardGroup>
