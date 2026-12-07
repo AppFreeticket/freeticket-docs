@@ -1,0 +1,132 @@
+---
+title: API pública de la tienda
+description: "API gratuita para vender entradas desde tu sitio, chatbot o agente de IA: eventos, inventario y precios en vivo, y órdenes con link de pago. Sin API key."
+seo:
+  title: "API pública de boletería: inventario y órdenes en vivo"
+---
+
+La API pública está pensada para compradores y sus agentes: una tienda propia, un chatbot o un asistente de IA que ayuda a alguien a encontrar y comprar boletas. Es **anónima**, principalmente de lectura, y está aislada de la API B2B.
+
+- URL base: `https://appfreeticket.com/api/public`
+- Referencia: [/reference/public](/reference/public)
+- Contrato: `https://appfreeticket.com/api/public/openapi.json`
+
+:::note
+Tu integración nunca maneja datos de tarjetas. `POST /orders` devuelve un link de pago, y el comprador paga ahí.
+:::
+
+## Endpoints [#endpoints]
+
+| Método | Ruta | Para qué sirve |
+| --- | --- | --- |
+| `GET` | `/events` | Catálogo de eventos publicados con una fecha próxima |
+| `GET` | `/events/{slug}` | Detalle del evento: descripción, fechas, venue, precios desde |
+| `GET` | `/events/{slug}/availability` | Stock en vivo por fecha y tipo de boleta |
+| `POST` | `/orders` | Crea una orden y obtiene el link de pago |
+| `GET` | `/orders/{id}` | Estado de la orden, y sus boletas una vez pagada |
+| `POST` | `/tickets/{code}/resend` | Reenvía al comprador el correo con la boleta |
+
+## Flujo de compra [#buy-flow]
+
+<Steps>
+  <Step title="Encuentra el evento">
+
+```bash
+curl -s "https://appfreeticket.com/api/public/events?q=concierto&city=Bogotá&sort=date_asc"
+```
+
+Filtros: `q`, `city`, `from` y `to` (ISO 8601), `page`, `pageSize` (20 por defecto, hasta 50) y `sort` (`date_asc`, `price_asc`, `price_desc`). Cada resultado tiene un `slug`, su próxima fecha y dos precios "desde": `priceFrom` (base) y `buyerTotalFrom` (lo que paga el comprador por una unidad). El catálogo se puede cachear sin problema y no contiene datos personales.
+
+  </Step>
+  <Step title="Consulta la disponibilidad">
+
+```bash
+curl -s https://appfreeticket.com/api/public/events/<slug>/availability
+```
+
+Para cada fecha próxima, devuelve sus tipos de boleta con `id`, `available`, `soldOut`, `maxPerOrder` y dos precios:
+
+- `price`: el precio base, sin cargos.
+- `buyerTotal`: lo que paga el comprador por unidad, incluido el cargo por servicio, el IVA y cualquier recargo por silletería. **Cotiza este.**
+
+El stock cambia todo el tiempo, así que no cachees la disponibilidad de forma agresiva.
+
+  </Step>
+  <Step title="Crea la orden">
+
+```bash
+curl -s -X POST https://appfreeticket.com/api/public/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "buyerName": "Laura Gómez",
+    "buyerEmail": "laura@example.com",
+    "buyerPhone": "+57 300 000 0000",
+    "items": [{ "ticketTypeId": "<ticket-type-id>", "quantity": 2 }]
+  }'
+```
+
+La respuesta devuelve `orderId`, `reference`, `status: "pending"`, el `total` y la `currency` definitivos, un `checkoutUrl` y `expiresAt`. El stock queda reservado para el comprador hasta `expiresAt`: 30 minutos, salvo que el organizador haya configurado otra ventana, y nunca menos de 10. Los productos que vienen con una boleta, como un combo de bebidas, se agregan automáticamente y ya están incluidos en `total`.
+
+  </Step>
+  <Step title="Envía al comprador a pagar">
+
+Redirige al comprador a `checkoutUrl`, o compártele el link.
+
+Usa `expiresAt` tal como llega. No lo recalcules en el cliente. Pasado ese instante la reserva se libera, aunque el link todavía abra.
+
+  </Step>
+  <Step title="Confirma">
+
+```bash
+curl -s https://appfreeticket.com/api/public/orders/<orderId>
+```
+
+`status` es `pending`, `paid`, `expired` o `cancelled`. Mientras la orden está `pending`, se repite `expiresAt` para que puedas retomar la cuenta regresiva después de recargar. Cuando queda `paid`, `tickets[]` lista las boletas emitidas, y el comprador las recibe por correo.
+
+El `ticketCode` de cada boleta sigue en `null` hasta que falten 72 horas o menos para el evento, la misma regla del portal del comprador. Antes de eso, muestra cuándo estará disponible el código y vuelve a consultar la orden más tarde.
+
+  </Step>
+</Steps>
+
+## Errores de la orden [#order-errors]
+
+`POST /orders` devuelve `409` con un `error.code` específico cuando no se puede crear la orden:
+
+| Código | Significado |
+| --- | --- |
+| `MEMBERS_ONLY` | La boleta está reservada para miembros |
+| `NOT_AVAILABLE` | El evento o la fecha no está publicado, o ya ocurrió |
+| `EXTERNAL_SALE` | El evento se vende en otro sitio |
+| `SALE_CLOSED` | Fuera de la ventana de venta |
+| `QUEUE_REQUIRED` | La fecha se vende a través de una sala de espera virtual. Envía al comprador a `details.waitingRoomUrl`, una URL absoluta, tal como llega. |
+| `MULTIPLE_ORGS` | Los ítems pertenecen a organizadores distintos |
+| `MIXED_CURRENCY` | Los ítems usan monedas distintas |
+| `SEAT_NOT_AVAILABLE` | Una silla solicitada ya está vendida o reservada |
+| `ADDON_SOLD_OUT` | Se agotó un producto que viene con la boleta |
+
+La creación de órdenes tiene límite de tasa por IP, y cada respuesta trae los headers `RateLimit-Policy` y `RateLimit`. Ante un `429`, espera los segundos que indica `Retry-After`. Consulta [Límites de tasa](/guides/conventions#rate-limits).
+
+## Sillas numeradas [#numbered-seats]
+
+Para los tipos de boleta con silla asignada, la disponibilidad incluye `availableSeats`: la etiqueta exacta de cada silla libre. Pasa una etiqueta por unidad en `items[].seats`.
+
+Las órdenes con sillas también requieren una **sesión de comprador**. Envíala en el header `X-Customer-Session`, o el navegador envía la cookie `ft-customer`. Sin sesión, la API devuelve `401 CUSTOMER_SESSION_REQUIRED`. Las sillas quedan reservadas con el mismo vencimiento que el stock y se liberan si la orden no se paga. Las órdenes con sillas quedan asociadas a la cuenta del comprador. Las órdenes de admisión general siguen siendo anónimas.
+
+## Reenviar boletas [#resend-tickets]
+
+```bash
+curl -s -X POST https://appfreeticket.com/api/public/tickets/<ticket-code>/resend \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "laura@example.com" }'
+```
+
+Esto reenvía el correo de la boleta a la dirección usada en la compra. El `email` opcional debe coincidir con ella. Si la boleta fue transferida, solo se reenvía esa boleta, a su titular actual. La respuesta muestra la dirección enmascarada. Se limita a un reenvío por minuto por código de boleta.
+
+## Alcance [#scope]
+
+- Solo se listan los eventos publicados con una fecha próxima.
+- Las boletas exclusivas para miembros no se pueden pedir por aquí.
+- Una orden no puede mezclar organizadores ni monedas.
+- El pago siempre lo completa una persona en el checkout de FreeTicket. Un agente encuentra el evento y entrega el link.
+
+Los agentes de IA pueden usar estas mismas operaciones como herramientas `public_*` en el [servidor MCP](/mcp/tools#public-no-credential), sin cuenta.

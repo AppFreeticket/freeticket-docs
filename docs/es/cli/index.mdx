@@ -1,0 +1,90 @@
+---
+title: Instalar el CLI
+description: Instala ft, el CLI oficial de FreeTicket en npm, inicia sesión desde el navegador y gestiona eventos, ventas de boletas, check-in e informes desde la terminal.
+seo:
+  title: Instala el CLI de FreeTicket (ft)
+sidebar:
+  label: Instalación
+---
+
+`ft` es el CLI oficial de FreeTicket, publicado en npm como [`@freeticket/cli`](https://www.npmjs.com/package/@freeticket/cli). Llama a la [API B2B](/guides) y te da tus eventos, ventas, boletas, membresías, venues, staff, liquidaciones e informes desde la terminal. La salida es una tabla legible, o JSON y CSV para scripts.
+
+El CLI se genera a partir del contrato OpenAPI de la API, así que sus parámetros y enums coinciden con la API.
+
+## Requisitos [#requirements]
+
+- Node.js 20 o superior
+- Una cuenta de FreeTicket con acceso a un workspace
+
+## Instalación [#install]
+
+<CodeGroup>
+
+```bash npm
+npm install -g @freeticket/cli
+```
+
+```bash pnpm
+pnpm add -g @freeticket/cli
+```
+
+```bash npx (no install)
+npx @freeticket/cli@latest whoami
+```
+
+</CodeGroup>
+
+Verifica la instalación:
+
+```bash
+ft --version
+```
+
+Ejecuta `ft` sin argumentos, o `ft <command> --help`, para ver lo que hay disponible.
+
+## Primeros comandos [#first-commands]
+
+```bash
+ft signup --email you@example.com --name "Your Name"   # solo si no tienes cuenta
+ft login                               # inicio de sesión en el navegador, sin key que pegar
+ft whoami                              # tu usuario y tus workspaces
+ft events list                         # eventos de todos tus workspaces
+ft reports summary --period 30d        # KPIs de los últimos 30 días
+ft sales list --status CONFIRMED --json
+```
+
+## Configuración [#configuration]
+
+`ft` resuelve la configuración en este orden:
+
+```text
+flags  >  environment variables  >  ~/.freeticket/config.json  >  defaults
+```
+
+| Variable | Valor por defecto | Para qué sirve |
+| --- | --- | --- |
+| `FT_API_URL` | `https://admin.appfreeticket.com` | URL base de la API, sin `/api/v1` |
+| `FT_API_KEY` | | Una key `ft_live_…`, para CI y uso sin interfaz |
+| `FT_WORKSPACE_ID` | | Id del workspace por defecto |
+| `FT_NO_UPDATE_CHECK` | | Defínela para desactivar el aviso de "update available" |
+
+`~/.freeticket/config.json` guarda tus cuentas y sus credenciales, por eso el CLI lo escribe de forma atómica con permisos `0600` (solo tú puedes leerlo). `ft config` muestra la configuración activa con las credenciales enmascaradas. Con `FT_API_KEY` definida, el CLI usa esa única key e ignora las cuentas guardadas.
+
+Cuando hay una versión más nueva en npm, `ft` imprime un aviso de "update available" en stderr. No aparece con `--json`, `--raw` o `--csv`, fuera de una terminal interactiva, en CI, ni cuando `FT_NO_UPDATE_CHECK` está definida. Actualiza con `npm install -g @freeticket/cli@latest`.
+
+## Siguientes pasos [#next]
+
+<CardGroup cols={2}>
+  <Card title="Iniciar sesión" href="/cli/login" icon="log-in">
+    Inicio de sesión en el navegador, y API keys para CI.
+  </Card>
+  <Card title="Workspaces y cuentas" href="/cli/workspaces" icon="building-2">
+    Lee todos tus workspaces y cuentas a la vez, o fija uno.
+  </Card>
+  <Card title="Referencia de comandos" href="/cli/commands" icon="list">
+    Todos los comandos, agrupados por recurso.
+  </Card>
+  <Card title="Scripts" href="/cli/scripting" icon="file-code">
+    Salida JSON y CSV, paginación y códigos de salida.
+  </Card>
+</CardGroup>

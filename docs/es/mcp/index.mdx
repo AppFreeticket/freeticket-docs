@@ -1,0 +1,65 @@
+---
+title: Servidor MCP
+description: El servidor MCP alojado de FreeTicket para agentes de IA. Claude, ChatGPT y Cursor pueden operar eventos, ventas e informes, o ayudar a comprar boletas.
+seo:
+  title: Servidor MCP de boletería para agentes de IA
+sidebar:
+  label: Resumen
+---
+
+El servidor MCP de FreeTicket es el servidor oficial de [Model Context Protocol](https://modelcontextprotocol.io) de FreeTicket, una plataforma de boletería para eventos en vivo en Colombia y Latinoamérica. Expone la plataforma como herramientas, para que un asistente de IA pueda responder "¿cuántas boletas vendimos esta semana?", "publica la fecha de Medellín" o "búscame un concierto en Bogotá este sábado" llamando por ti a la herramienta correcta.
+
+Es un cliente de las mismas APIs [B2B](/guides) y [pública](/guides/public-api) que el [CLI](/cli). Cada herramienta corresponde a una operación de la API, con las mismas reglas, roles y errores. El inicio de sesión es OAuth 2.1 en el navegador, así que no hay key que pegar.
+
+## Endpoints [#endpoints]
+
+El servidor está alojado. No necesitas instalar nada.
+
+| URL | Autenticación | Herramientas |
+| --- | --- | --- |
+| `https://mcp.appfreeticket.com/mcp` | Inicio de sesión OAuth 2.1 opcional | Herramientas públicas sin iniciar sesión. Al llamar una herramienta de workspace se te pide iniciar sesión, y luego se agregan las herramientas de tus workspaces. |
+| `https://mcp.appfreeticket.com/mcp/public` | Ninguna | Solo herramientas públicas: descubrimiento, disponibilidad y órdenes |
+
+Ambas usan el transporte Streamable HTTP. El servidor no guarda estado: cada petición lleva su propia credencial (un access token OAuth que la sella), y el servidor no tiene base de datos. Para CI y máquinas sin interfaz, ejecuta el mismo servidor localmente por stdio con una API key. Consulta [Credenciales](/mcp/authentication#local-stdio). El manifiesto se publica en `https://appfreeticket.com/.well-known/mcp.json`.
+
+## Qué puedes hacer [#what-you-can-do]
+
+<CardGroup cols={2}>
+  <Card title="Opera tu workspace" icon="layout-dashboard">
+    Crea, programa y publica eventos, fechas y tipos de boleta, cancélalos o aplázalos, revisa, reembolsa y transfiere ventas, valida boletas, y gestiona planes, descuentos, venues, staff, webhooks, comunidad, productos y la tienda de merch.
+  </Card>
+  <Card title="Analiza" icon="chart-line">
+    KPIs, ventas por evento, series de tiempo, inventario, finanzas, conciliación, liquidaciones y exportaciones, mostrados como tablas y tarjetas de KPI en los clientes compatibles con MCP Apps.
+  </Card>
+  <Card title="Vende a compradores" icon="ticket">
+    Busca eventos publicados, consulta la disponibilidad en vivo y crea órdenes que devuelven un link de pago para el comprador.
+  </Card>
+  <Card title="Trabaja con varios workspaces" icon="layers">
+    Una conexión llega a todos los workspaces de tu cuenta. Las herramientas de listado e informes los agregan todos por defecto.
+  </Card>
+</CardGroup>
+
+## Seguridad [#safety]
+
+- El asistente solo puede hacer lo que **tu rol** permite en el workspace.
+- Las herramientas destructivas (eliminaciones, cancelaciones, reembolsos, transferencias, reasignaciones, bloqueos y reemplazos completos como `website_put`) están marcadas como destructivas, así que los clientes te piden confirmarlas.
+- El asistente nunca maneja pagos. Las herramientas de órdenes devuelven un link de pago que abre el comprador.
+- Las herramientas pueden listar API keys, pero no crearlas ni revocarlas. Emitir credenciales queda en tus manos.
+- Para agentes que solo analizan, marca **Read only** al iniciar sesión (scope OAuth `read`). La conexión entonces no lista ninguna herramienta de escritura.
+
+## Siguientes pasos [#next]
+
+<CardGroup cols={2}>
+  <Card title="Conecta un cliente" href="/mcp/connect" icon="plug">
+    Claude, Claude Code, ChatGPT, Cursor y otros.
+  </Card>
+  <Card title="Credenciales" href="/mcp/authentication" icon="key-round">
+    Acceso público, inicio de sesión OAuth, conexiones de solo lectura y sesiones de comprador.
+  </Card>
+  <Card title="Catálogo de herramientas" href="/mcp/tools" icon="wrench">
+    Todas las herramientas, agrupadas por dominio.
+  </Card>
+  <Card title="Skills para agentes" href="/mcp/skills" icon="graduation-cap">
+    Enséñale a tu agente los flujos de FreeTicket: `npx skills add AppFreeticket/agent-skills`.
+  </Card>
+</CardGroup>

@@ -1,0 +1,84 @@
+---
+title: FreeTicket para desarrolladores
+description: API de boletería para Colombia y Latinoamérica. Vende boletas con QR desde tu código con la API REST, el CLI ft y un servidor MCP para agentes de IA.
+seo:
+  title: API de boletería para eventos, CLI y servidor MCP
+---
+
+FreeTicket es una plataforma de boletería para eventos en vivo en Colombia y Latinoamérica. Organizadores, venues y artistas la usan para publicar eventos, vender boletas con código QR, gestionar membresías y validar el ingreso en la puerta. Todo lo que hace el panel también está disponible desde código, a través de cuatro superficies que comparten un mismo contrato OpenAPI 3.1:
+
+<CardGroup cols={2}>
+  <Card title="API REST B2B" href="/guides" icon="code">
+    `/api/v1` con una API key: eventos, tipos de boleta, ventas, reembolsos, check-in, membresías, informes y liquidaciones.
+  </Card>
+  <Card title="API pública de la tienda" href="/guides/public-api" icon="store">
+    `/api/public`, sin key: eventos publicados, disponibilidad en vivo, órdenes con link de pago y reenvío de boletas.
+  </Card>
+  <Card title="CLI" href="/cli" icon="terminal">
+    `ft`: inicia sesión desde el navegador y luego lista, crea y exporta desde la terminal o un script.
+  </Card>
+  <Card title="Servidor MCP y skills para agentes" href="/mcp" icon="sparkles">
+    Alojado en `mcp.appfreeticket.com` con OAuth 2.1. Conecta Claude, ChatGPT, Cursor y otros clientes MCP.
+  </Card>
+</CardGroup>
+
+## ¿Cuál debo usar? [#which-one-should-i-use]
+
+| Quieres… | Usa |
+| --- | --- |
+| Integrar FreeTicket en tu propio backend o sitio web | [API REST B2B](/guides) |
+| Vender boletas desde tu propia tienda o chatbot, sin cuenta | [API pública de la tienda](/guides/public-api) |
+| Ejecutar operaciones puntuales o scripts de shell sobre tu workspace | [CLI](/cli) |
+| Preguntarle a un asistente de IA por tus eventos, ventas e informes, o dejar que los opere | [Servidor MCP](/mcp) |
+| Enseñarle a un agente de programación los comandos, herramientas y reglas de producto de FreeTicket | [Skills para agentes](/mcp/skills) |
+
+El [CLI](/cli) y el [servidor MCP](/mcp) son clientes de las mismas APIs, así que las reglas de [autenticación](/guides/authentication) y de [errores](/guides/conventions) aplican a todos.
+
+## Primeros pasos [#get-started]
+
+<Steps>
+  <Step title="Instala el CLI e inicia sesión">
+    `npm install -g @freeticket/cli` y luego `ft login`. Se abre tu navegador y apruebas la sesión. ¿Todavía no tienes cuenta? Ejecuta primero `ft signup`. Consulta [Instalar el CLI](/cli) e [Iniciar sesión](/cli/login).
+  </Step>
+  <Step title="Crea una API key para tu integración">
+    `ft api-keys create my-integration --scope write`. Por defecto las keys son `read`. Consulta [Autenticación](/guides/authentication).
+  </Step>
+  <Step title="Haz tu primera llamada">
+    Sigue el [tutorial de inicio rápido](/guides/quickstart) para crear un evento, ponerlo a la venta y validar boletas en la puerta.
+  </Step>
+</Steps>
+
+No hay entorno sandbox. Para experimentar, crea un workspace aparte y usa keys `read` siempre que puedas.
+
+## Referencia de la API [#api-reference]
+
+Ambas referencias se generan a partir de los contratos OpenAPI 3.1 que sirve la plataforma, así que siempre coinciden con producción.
+
+<CardGroup cols={2}>
+  <Card title="Referencia de la API B2B" href="/reference/v1" icon="book-open">
+    Eventos, fechas, tipos de boleta, ventas, boletas, membresías, venues, staff, informes, liquidaciones, descuentos, webhooks, contenido, workspaces y API keys, además de productos, merch, lista de espera, configuración del sitio web y de la organización, artistas y lineups, y los endpoints de sitios headless: configuración del sitio, rifas y formularios, solicitudes de cortesías, newsletter, comunidad de compradores y chat en vivo.
+  </Card>
+  <Card title="Referencia de la API pública" href="/reference/public" icon="globe">
+    Catálogo anónimo de eventos, disponibilidad en vivo, órdenes y reenvío de boletas.
+  </Card>
+</CardGroup>
+
+Los contratos en crudo también están disponibles para generar código:
+
+- B2B: `https://admin.appfreeticket.com/api/v1/openapi.json`
+- Pública: `https://appfreeticket.com/api/public/openapi.json`
+
+## Descubrimiento legible por máquinas [#machine-readable-discovery]
+
+Los agentes y las herramientas pueden encontrar todas las superficies sin hacer scraping:
+
+| Recurso | URL |
+| --- | --- |
+| Resumen de la plataforma para agentes, con los eventos a la venta ahora | `https://appfreeticket.com/llms.txt` |
+| Manifiesto del servidor MCP | `https://appfreeticket.com/.well-known/mcp.json` |
+| Scopes de la API (RFC 9728) | `https://admin.appfreeticket.com/.well-known/oauth-protected-resource` |
+| Esta documentación como índice para LLMs | [`/llms.txt`](https://docs.appfreeticket.com/llms.txt) y [`/llms-full.txt`](https://docs.appfreeticket.com/llms-full.txt) |
+
+Las páginas públicas de `appfreeticket.com` que tienen versión en Markdown la devuelven cuando envías `Accept: text/markdown`.
+
+Para un resumen de la plataforma para desarrolladores, consulta [appfreeticket.com/desarrolladores](https://appfreeticket.com/desarrolladores).

@@ -1,0 +1,216 @@
+---
+title: "Inicio rápido: crea un evento y vende boletas"
+description: Tutorial paso a paso de la API de boletería de FreeTicket con curl. Crea venue, evento y tipo de boleta, publica, vende boletas con QR y valida el ingreso.
+seo:
+  title: "Tutorial de la API: crea un evento y vende boletas"
+sidebar:
+  label: Inicio rápido
+---
+
+Esta guía recorre el ciclo completo con `curl`. Cada paso usa un id que devuelve el paso anterior. Las mismas llamadas están disponibles como [comandos del CLI](/cli/commands) y [herramientas MCP](/mcp/tools).
+
+Necesitas una key con scope `write` y el rol `ADMIN` en el workspace de destino. Consulta [Autenticación](/guides/authentication). No hay sandbox, así que ejecuta esto contra un workspace que uses para pruebas.
+
+```bash
+export FT=https://admin.appfreeticket.com/api/v1
+export FT_KEY=ft_live_xxx
+export WS=<workspace-id>   # sale de GET /me
+```
+
+<Steps>
+  <Step title="Verifica quién eres">
+
+```bash
+curl -s $FT/me -H "Authorization: Bearer $FT_KEY"
+```
+
+Copia en `WS` el `id` del workspace en el que quieres trabajar, tomado de `workspaces[]`.
+
+  </Step>
+  <Step title="Crea un venue">
+
+```bash
+curl -s -X POST $FT/venues \
+  -H "Authorization: Bearer $FT_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Teatro Ejemplo",
+    "address": "Calle 1 # 2-3",
+    "city": "Bogotá",
+    "country": "CO",
+    "capacity": 500
+  }'
+```
+
+Guarda `data.id` como `VENUE_ID`. El venue es opcional. Omítelo si el evento es virtual.
+
+Si el workspace ya tiene un venue para el mismo lugar (mismo nombre, sin importar mayúsculas, tildes ni puntuación, y la misma ciudad o sin ciudad en uno de los dos), no se crea nada: se devuelve el venue existente con `200` en lugar de `201`. En cualquier caso, `data.id` es el que debes usar.
+
+  </Step>
+  <Step title="Crea el evento con su primera fecha">
+
+```bash
+curl -s -X POST $FT/events \
+  -H "Authorization: Bearer $FT_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Concierto de prueba",
+    "slug": "concierto-de-prueba",
+    "description": "Una noche de música en vivo.",
+    "venueId": "'"$VENUE_ID"'",
+    "dates": [
+      { "startsAt": "2026-12-12T01:00:00Z", "timezone": "America/Bogota" }
+    ]
+  }'
+```
+
+El evento se crea en `DRAFT`. Guarda `data.id` como `EVENT_ID` y `data.nextDate.id` como `DATE_ID`.
+
+Para agregar más fechas después, usa `POST /events/{id}/dates`, o lístalas con `GET /events/{id}/dates`.
+
+  </Step>
+  <Step title="Agrega un tipo de boleta">
+
+```bash
+curl -s -X POST $FT/ticket-types \
+  -H "Authorization: Bearer $FT_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "eventDateId": "'"$DATE_ID"'",
+    "name": "General",
+    "price": 80000,
+    "currency": "COP",
+    "capacity": 300,
+    "maxPerOrder": 10,
+    "isVisible": true,
+    "organizerAbsorbsFee": false
+  }'
+```
+
+Guarda `data.id` como `TICKET_TYPE_ID`. La respuesta también incluye el desglose que ve el comprador (`buyerServiceFee`, `iva`, `buyerTotal`): el precio que el comprador paga realmente por unidad. Define `saleStartsAt` y `saleEndsAt` para abrir y cerrar la venta según un horario. `name` admite hasta 100 caracteres y `price` hasta 9.999.999.999. Los valores fuera de rango devuelven `422`.
+
+  </Step>
+  <Step title="Publica">
+
+```bash
+curl -s -X POST $FT/events/$EVENT_ID/publish \
+  -H "Authorization: Bearer $FT_KEY" \
+  -H "X-Workspace-Id: $WS"
+```
+
+Para publicar se necesita al menos una fecha futura. Si no la hay, devuelve `409`. Una vez publicado, el evento se puede vender en la tienda y a través de la API pública.
+
+Un evento pago (cualquier tipo de boleta o etapa de precio mayor a 0) también necesita que la verificación de identidad del workspace esté aprobada. Si no, publicar devuelve `409 IDENTITY_VERIFICATION_REQUIRED`: un evento `DRAFT` sigue en `DRAFT` y queda en cola, y se publica automáticamente unos 5 minutos después de la aprobación. Un evento `CANCELLED` o `COMPLETED` no queda en cola, así que publícalo de nuevo después de la aprobación. El mismo código se devuelve cuando agregas el primer tipo de boleta pago a un evento que ya es público, y en ese caso no se escribe nada.
+
+Para publicar más tarde, llama a `POST /events/{id}/schedule` con `publishAt`, o con `saleStartsAt` para publicar ahora y abrir la venta en ese instante. `DELETE /events/{id}/schedule` borra una programación pendiente.
+
+  </Step>
+  <Step title="Vende una boleta">
+
+<Tabs>
+  <Tab title="Checkout del comprador (API pública)">
+
+La API pública no necesita key. Crea una orden pendiente y devuelve un link de pago para el comprador:
+
+```bash
+curl -s -X POST https://appfreeticket.com/api/public/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "buyerName": "Laura Gómez",
+    "buyerEmail": "laura@example.com",
+    "items": [{ "ticketTypeId": "'"$TICKET_TYPE_ID"'", "quantity": 2 }]
+  }'
+```
+
+El `data` de la respuesta trae `orderId`, `reference`, `status` (`pending`), el `total` y la `currency` definitivos, un `checkoutUrl` y `expiresAt`. Envía al comprador a `checkoutUrl`. El stock queda reservado hasta `expiresAt`. Consulta `GET /orders/{orderId}` hasta que `status` sea `paid`. Las boletas se le envían entonces por correo al comprador. Consulta [API pública de la tienda](/guides/public-api).
+
+  </Tab>
+  <Tab title="Cortesía o venta por fuera (API B2B)">
+
+Registra una venta que ya está saldada, como una cortesía o una venta pagada por fuera de FreeTicket. Se crea como `CONFIRMED` y no se cobra nada:
+
+```bash
+curl -s -X POST $FT/sales \
+  -H "Authorization: Bearer $FT_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: comp-laura-001" \
+  -d '{
+    "buyer": { "name": "Laura Gómez", "email": "laura@example.com" },
+    "items": [{ "ticketTypeId": "'"$TICKET_TYPE_ID"'", "quantity": 1 }],
+    "channel": "ADMIN",
+    "comp": true
+  }'
+```
+
+Con `comp: true` el precio unitario es cero. El `Idempotency-Key` hace que los reintentos sean seguros. Consulta [Idempotencia](/guides/conventions#idempotency).
+
+  </Tab>
+</Tabs>
+
+  </Step>
+  <Step title="Sigue las ventas y el inventario">
+
+```bash
+# Ventas confirmadas del evento
+curl -s "$FT/sales?event=$EVENT_ID&status=CONFIRMED" \
+  -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
+
+# Aforo, vendidas, reservadas y disponibles por tipo de boleta
+curl -s "$FT/reports/inventory?eventId=$EVENT_ID" \
+  -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
+```
+
+`GET /sales/{id}/tickets` devuelve las boletas individuales de una venta, cada una con su código de boleta.
+
+  </Step>
+  <Step title="Valida las boletas en la puerta">
+
+```bash
+# Solo lectura: ¿esta boleta es válida?
+curl -s $FT/tickets/<ticket-code>/access \
+  -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
+
+# Dale ingreso. Es idempotente: un segundo escaneo no la deja entrar dos veces.
+curl -s -X POST $FT/tickets/<ticket-code>/checkin \
+  -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
+```
+
+El personal de la puerta solo necesita el rol `STAFF`.
+
+  </Step>
+</Steps>
+
+## Cuando cambian los planes [#when-plans-change]
+
+| Situación | Llamada | CLI |
+| --- | --- | --- |
+| Cancelar el evento, conservando sus ventas y boletas | `POST /events/{id}/cancel` | `ft events cancel <id>` |
+| Eliminar un borrador o un evento sin ventas pagas | `DELETE /events/{id}` (si no, `409 EVENT_HAS_SALES`) | `ft events delete <id>` |
+| Aplazar: mover una boleta vendida a otra fecha o tipo de boleta | `PATCH /tickets/{ticketCode}` con `eventDateId` y/o `ticketTypeId` | `ft tickets reassign <code> --data <json>` |
+| Reembolsar una venta completa, o algunas de sus boletas | `POST /sales/{id}/refund`, con `items` opcional | `ft sales refund <id> --data <json>` |
+| Averiguar por qué una venta no se completó | `GET /sales/{id}/attempts` | `ft sales attempts <id>` |
+
+Cancelar un evento no le reembolsa a nadie. Reembolsa cada venta por separado. Una boleta reasignada conserva su código y su precio original, y el comprador no recibe aviso hasta que se la reenvías con `POST /tickets/{ticketCode}/resend`. Que un reembolso devuelva el dinero automáticamente depende del medio de pago. La [operación de reembolso](/reference/v1) describe cada caso.
+
+## El mismo flujo desde el CLI [#the-same-flow-from-the-cli]
+
+```bash
+ft venues create --data @venue.json
+ft events create --data @event.json
+ft ticket-types create --data @ticket-type.json
+ft events publish <event-id>
+ft sales list --event <event-id> --status CONFIRMED
+ft reports inventory --event <event-id>
+ft tickets checkin <ticket-code>
+```
+
+## Siguientes pasos [#next-steps]
+
+- [Errores, paginación y límites](/guides/conventions): maneja los fallos y recorre listas largas.
+- [Webhooks](/guides/webhooks): suscríbete a los eventos de venta.
+- [Servidor MCP](/mcp): ejecuta el mismo flujo pidiéndoselo a un asistente de IA.
+- [Referencia de la API B2B](/reference/v1): cada campo de cada operación.

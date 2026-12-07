@@ -1,0 +1,155 @@
+---
+title: Autenticación
+description: Obtén una API key de FreeTicket con ft login o la API, elige el scope read o write, entiende los roles y elige el workspace con X-Workspace-Id.
+seo:
+  title: "Autenticación de la API: keys, scopes y workspaces"
+---
+
+Cada petición a `/api/v1` se autentica con una **API key**. Una key pertenece a un usuario y actúa con el rol de ese usuario en el workspace al que apunta. Nunca da más permisos de los que el usuario tiene en el panel.
+
+Las keys empiezan con `ft_live_`. FreeTicket solo guarda un hash, así que el secreto se muestra **una sola vez**, cuando se crea la key.
+
+## Obtén una key [#get-a-key]
+
+Obtener una key es autoservicio. Necesitas una cuenta de FreeTicket. Para crearla desde la terminal:
+
+```bash
+ft signup --email ana@example.com --name "Ana Gómez" --workspace-name "My Venue"
+```
+
+Esto llama a `POST /auth/signup`, que crea la cuenta y envía un correo de verificación. No se emite ninguna credencial hasta que verifiques. `--workspace-name` es opcional y además crea tu primer workspace en el plan gratuito. Una vez verificada la cuenta, obtén una key de alguna de estas formas:
+
+<Tabs>
+  <Tab title="Con el CLI (recomendado)">
+
+```bash
+npm install -g @freeticket/cli
+ft login                                   # aprueba en el navegador
+ft api-keys create my-integration --scope write
+```
+
+`ft login` usa el OAuth 2.0 Device Authorization Grant (RFC 8628, `POST /auth/device/code` y `POST /auth/device/token`). Imprime un código corto, abre `https://admin.appfreeticket.com/device` y apruebas donde ya tienes la sesión iniciada. El CLI recibe entonces su propia key, llamada "FreeTicket CLI": `write` por defecto, o `read` si marcas **Read only** en la página de aprobación o ejecutas `ft login --read-only`. Luego, `ft api-keys create` genera una key dedicada para tu integración e imprime el secreto una sola vez. Consulta [Iniciar sesión](/cli/login).
+
+Opcional: `--expires 2027-01-01` define una fecha de vencimiento.
+
+  </Tab>
+  <Tab title="Con la API">
+
+Si ya tienes una key, genera otra con `POST /api-keys`:
+
+```bash
+curl -X POST https://admin.appfreeticket.com/api/v1/api-keys \
+  -H "Authorization: Bearer ft_live_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-integration", "scope": "write"}'
+```
+
+La key en texto plano solo aparece en esta respuesta. `scope` es `read` por defecto, y `expiresAt` (ISO 8601, UTC) es opcional. Crear keys requiere el rol `ADMIN`.
+
+  </Tab>
+</Tabs>
+
+Lista y revoca keys con `ft api-keys list` y `ft api-keys revoke <id>`, o con `GET /api-keys` y `DELETE /api-keys/{id}`. El listado nunca devuelve secretos, solo `keyPrefix`, `scope`, `lastUsedAt`, `expiresAt` y `revokedAt`.
+
+Si tu cuenta todavía no tiene workspace, `GET /me` devuelve `activeWorkspaceId: null` y una lista `workspaces` vacía. Crea uno con `ft workspace create --name "My Venue" --slug my-venue` o `POST /workspaces`. Quedas como su `ADMIN`. Si ya colaboras en el workspace de otra persona, esto devuelve `409 ALREADY_HAS_ACCESS`: pídele al administrador de ese workspace que te agregue.
+
+No hay entorno sandbox. Haz pruebas contra un workspace dedicado, con keys `read` siempre que puedas.
+
+:::tip
+Usa una key por integración. Así puedes revocar una sola integración sin romper las demás.
+:::
+
+## Envía la key [#send-the-key]
+
+Envía la key como bearer token:
+
+```http
+Authorization: Bearer ft_live_xxx
+```
+
+La key en crudo en un header `x-api-key` también funciona:
+
+```http
+x-api-key: ft_live_xxx
+```
+
+Una key ausente, inválida, vencida o revocada devuelve `401`.
+
+## Scopes [#scopes]
+
+Cada key tiene un scope:
+
+| Scope | Permite |
+| --- | --- |
+| `read` | Solo `GET` y `HEAD` |
+| `write` | Lecturas, además de crear, actualizar, eliminar, publicar, cancelar, reembolsar y hacer check-in |
+
+Una key `read` que llama a un método que modifica datos recibe `403` con el código `READ_ONLY_KEY`. Las keys creadas con `POST /api-keys` o `ft api-keys create` son `read` por defecto. La key que `ft login` guarda en el CLI puede escribir, salvo que hayas iniciado sesión con `--read-only`.
+
+Una key también puede restringirse a un subconjunto de los eventos del workspace. Esa key solo lee y escribe esos eventos y lo que deriva de ellos (fechas, tipos de boleta, ventas, informes). Cualquier otra cosa devuelve `403 EVENT_SCOPE_FORBIDDEN`, y la key no puede gestionar API keys.
+
+Los scopes también se publican en formato legible por máquinas en `https://admin.appfreeticket.com/.well-known/oauth-protected-resource` (RFC 9728).
+
+## Roles [#roles]
+
+El scope dice lo que una key *tiene permitido* hacer. El **rol del usuario en el workspace de destino** dice lo que *puede* hacer. Cada operación de la [referencia](/reference/v1) indica su rol mínimo:
+
+| Rol | Acceso típico |
+| --- | --- |
+| `VIEWER` | Leer eventos, tipos de boleta, listados de ventas, planes, venues y la mayoría de los informes |
+| `STAFF` | Además, el detalle de las ventas, las boletas de una venta, la verificación de acceso de boletas y el check-in en la puerta |
+| `ADMIN` | Además, todas las escrituras, la gestión de staff, exportaciones, liquidaciones, descuentos, webhooks y API keys |
+| `MERCH_MANAGER` | Solo el catálogo de la tienda de merch: productos, fotos y publicación |
+
+El rol se resuelve en cada petición, así que un cambio de rol del usuario aplica sin volver a emitir sus keys. Un rol por debajo del mínimo devuelve `403`. Si el acceso del usuario al workspace venció o no cubre una sección, la API devuelve `403` con `ACCESS_EXPIRED` o `SECTION_FORBIDDEN`.
+
+## Workspaces [#workspaces]
+
+Un usuario puede pertenecer a varios workspaces. Elige uno por petición con el header `X-Workspace-Id`:
+
+```bash
+curl https://admin.appfreeticket.com/api/v1/events \
+  -H "Authorization: Bearer ft_live_xxx" \
+  -H "X-Workspace-Id: <workspace-id>"
+```
+
+Sin el header, la petición se ejecuta sobre el workspace por defecto del usuario. `GET /me` lista todos los workspaces a los que llega la key, con el rol del usuario en cada uno:
+
+```bash
+curl https://admin.appfreeticket.com/api/v1/me \
+  -H "Authorization: Bearer ft_live_xxx"
+```
+
+```json
+{
+  "data": {
+    "userId": "…",
+    "name": "Ana",
+    "email": "ana@example.com",
+    "role": "ADMIN",
+    "activeWorkspaceId": "…",
+    "workspaces": [
+      { "id": "…", "name": "My Venue", "slug": "my-venue", "role": "ADMIN", "sections": null }
+    ],
+    "scope": "write"
+  }
+}
+```
+
+`scope` es el scope de la key en uso, `read` o `write`. En cada fila de workspace, `sections: null` significa acceso sin restricciones y `[]` significa que el acceso venció o fue revocado. Usa el `role` de cada fila. El `role` del nivel superior está obsoleto.
+
+:::warning
+`X-Workspace-Id` recibe el **id** del workspace, no el slug. Un id al que la key no llega se ignora, y la petición vuelve al workspace por defecto. Lee los ids de `GET /me` en lugar de escribirlos a mano en el código.
+:::
+
+## Revocar el acceso [#revoke-access]
+
+- Para revocar una integración, revoca su key. Para cerrar la sesión del CLI en una máquina, ejecuta `ft logout` y luego revoca su key "FreeTicket CLI".
+- Para sacar a una persona de un workspace, un `ADMIN` llama a `DELETE /staff/{id}` (`ft staff delete <id>`). Esto cierra sus sesiones en ese workspace sin eliminar su cuenta. Solo un `SUPER_ADMIN` puede revocar, volver a invitar o cambiar el rol de un administrador de la plataforma o de un `OWNER`/`ADMIN` de la organización: cualquier otra persona recibe `403 TARGET_ROLE_FORBIDDEN`. Un `SUPER_ADMIN` que revoca a un `OWNER`/`ADMIN` de la organización recibe `409 TARGET_IS_ORG_ADMIN`, porque esa persona conserva el acceso a través de la organización. Volver a enviar una invitación a una cuenta que ya está activa devuelve `409 ACCOUNT_ALREADY_ACTIVE`.
+
+## Mantén tus keys seguras [#keep-keys-safe]
+
+- Mantén las keys del lado del servidor. Nunca las incluyas en un bundle del navegador ni en una app móvil. Para flujos de cara al comprador, usa la [API pública de la tienda](/guides/public-api), que no necesita key.
+- Prefiere keys `read` para dashboards, reportes y BI.
+- Ponles fecha de vencimiento a las keys de trabajos temporales, y revoca las que ya no uses.
+- Para asistentes de IA, prefiere el [inicio de sesión OAuth del servidor MCP](/mcp/authentication) en lugar de pegar una key en un chat.
