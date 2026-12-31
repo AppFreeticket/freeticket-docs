@@ -13,10 +13,10 @@ You can register, list, edit and delete webhooks today, but FreeTicket is not se
 
 ## Events
 
-| Event | Status |
+| Event | Sent when |
 | --- | --- |
-| `sale.confirmed` | A sale was confirmed, either paid or recorded as comp/offline. |
-| `sale.refunded` | Reserved: you can subscribe to it now, but it is not emitted yet. |
+| `sale.confirmed` | A purchase was confirmed, or a courtesy was issued from the dashboard. Sales you create with `POST /sales` don't emit it: you already have them in the response. |
+| `sale.refunded` | A sale was refunded, whole or in part. `data` adds `refundAmount` (`null` means the full amount) and `refundedAt`. |
 
 ## Register an endpoint
 
@@ -53,12 +53,12 @@ Each delivery is a `POST` with a JSON body:
 ```json
 {
   "event": "sale.confirmed",
-  "data": { "saleId": "…", "organizationId": "…", "reference": "…", "total": 80000 },
+  "data": { "saleId": "…", "organizationId": "…", "reference": "…", "total": 80000, "isCourtesy": false },
   "sentAt": "2026-10-04T18:22:31.512Z"
 }
 ```
 
-`data.organizationId` is the workspace id. Send it as `X-Workspace-Id` when you fetch the full sale with `GET /sales/{saleId}`.
+`isCourtesy` is `true` for a complimentary ticket, which is not revenue. `data.organizationId` is the workspace id. Send it as `X-Workspace-Id` when you fetch the full sale with `GET /sales/{saleId}`.
 
 The request carries the header:
 

@@ -10,8 +10,8 @@ The tools you see depend on the credential the connection carries.
 | Layer | Endpoint | Credential | Tools |
 | --- | --- | --- | --- |
 | Public (B2C) | `/mcp/public`, or `/mcp` without sign-in | None | `public_*`: discovery, availability, orders, ticket resend |
-| OAuth 2.1 sign-in | `/mcp` | Access token issued after you sign in to FreeTicket | Public tools plus workspace tools. Only read tools with scope `read`. |
-| Buyer session | `/mcp` | `X-Customer-Session` header | Adds the `customer_*` tools |
+| Organizer (B2B), OAuth 2.1 | `/mcp` | Access token issued after you sign in to FreeTicket | Public tools plus the [organizer tools](/mcp/tools). Only read tools with scope `read`. |
+| Buyer session (B2C) | `/mcp` | `X-Customer-Session` header | Adds the `customer_*` tools |
 | Local stdio | Your machine | `FT_API_KEY` and other environment variables | The same tools, run locally |
 
 In every layer, workspace tools act with **your role** in the target workspace, exactly like the [API](/guides/authentication#roles).
@@ -49,11 +49,11 @@ The server embeds an OAuth 2.1 authorization server. This is the default for cha
 
 Access tokens last 1 hour. Refresh tokens last 30 days, rotate on every use, and the session is capped at 90 days from sign-in. After that you sign in again. Every refresh checks the underlying key with FreeTicket, so revoking it (in the dashboard or with `ft api-keys revoke`) ends the connection within the hour.
 
-Under **Advanced options**, the consent page also lets you paste an API key by hand, and tie the connection to a single workspace.
+The consent page never asks for an API key. To use a key, or to tie the connection to one workspace, run the server over [stdio](#local-stdio).
 
 ## Read-only connections
 
-Tick **Read only** on the consent page, or request the OAuth scope `read`, for an analysis-only connection. It lists only the tools marked read-only, so the assistant has no write tool to call. A key with `read` scope pasted under **Advanced options** has the same effect. Call `whoami` to see the scope of the connection.
+Tick **Solo lectura** (read only) on the page where you approve the sign-in, or request the OAuth scope `read`, for an analysis-only connection. It lists only the tools marked read-only, so the assistant has no write tool to call. Call `whoami` to see the scope of the connection.
 
 ## Local stdio
 
@@ -73,12 +73,16 @@ The package isn't published on npm, so build it from [the source repository](htt
 - By default nothing is pinned. List and row-based report tools read **every workspace your credential reaches** and tag each row with `workspaceId` and `workspaceName`.
 - Pass `workspace: ["<id>", …]` to narrow a list to some workspaces, or to one when you need to page deep. `"all"` is the same as leaving it out.
 - Tools that act on one resource (get, create, update, delete…) run against your account's default workspace unless the connection is pinned.
-- To pin the whole connection, fill in the workspace under **Advanced options** during OAuth sign-in, or set `FT_WORKSPACE_ID` over stdio.
+- To pin the whole connection, run the server over stdio with `FT_WORKSPACE_ID`.
 
 Call the `whoami` tool to see your user, your workspaces and your role in each.
 
 ## Buyer sessions
 
-The `customer_*` tools (a buyer's own tickets, membership, profile and addresses) are for integrations that already hold a buyer session. They appear only when the connection carries that session in the `X-Customer-Session` header, or `FT_CUSTOMER_SESSION` over stdio. The session is never passed as a tool argument, so it doesn't go through the model, and these tools send only the session, never your workspace key.
+The `customer_*` tools (a buyer's own tickets, membership, profile and addresses) are for integrations that hold a buyer session. Get one with an email code: see [Buyer accounts](/guides/buyer-accounts#sign-the-buyer-in). They appear only when the connection carries that session in the `X-Customer-Session` header, or `FT_CUSTOMER_SESSION` over stdio. The session is never passed as a tool argument, so it doesn't go through the model, and these tools send only the session, never your workspace key.
 
-`merch_orders_lookup` and `customer_merch_orders` need both an enterprise service API key and the buyer session.
+The community, live chat and merch order tools need both an enterprise service API key and the buyer session, so they only run over stdio. See [Buyer tools](/mcp/buyer-tools#community-live-chat-and-merch-orders).
+
+## What the server sends to FreeTicket
+
+Every call to the API says which client made it: the server, your MCP client's name and version (for example `claude-ai`), and the transport. The hosted server also records which tool was called, never its arguments or results. Over stdio nothing else leaves your machine.

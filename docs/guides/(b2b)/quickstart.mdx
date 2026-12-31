@@ -61,7 +61,7 @@ curl -s -X POST $FT/events \
     "description": "Una noche de música en vivo.",
     "venueId": "'"$VENUE_ID"'",
     "dates": [
-      { "startsAt": "2026-12-12T01:00:00Z", "timezone": "America/Bogota" }
+      { "startsAt": "2027-06-12T01:00:00Z", "timezone": "America/Bogota" }
     ]
   }'
 ```
@@ -90,7 +90,7 @@ curl -s -X POST $FT/ticket-types \
   }'
 ```
 
-Save `data.id` as `TICKET_TYPE_ID`. The response also includes the buyer-facing breakdown (`buyerServiceFee`, `iva`, `buyerTotal`): the price the buyer actually pays per unit. Set `saleStartsAt` and `saleEndsAt` to open and close sales on a schedule. `name` takes up to 100 characters and `price` up to 9,999,999,999. Values out of range return `422`.
+Save `data.id` as `TICKET_TYPE_ID`. The response also includes the buyer-facing breakdown (`buyerServiceFee`, `iva`, `buyerTotal`): the price the buyer actually pays per unit. Set `saleStartsAt` and `saleEndsAt` to open and close sales on a schedule, and `priceStages` for up to 5 earlier prices. `maxPerCustomer` caps what one buyer can hold, 6 by default. `name` takes up to 100 characters and `price` up to 9,999,999,999. Values out of range return `422`.
 
   </Step>
   <Step title="Publish">
@@ -105,7 +105,7 @@ Publishing needs at least one future date. Without one, it returns `409`. Once p
 
 A paid event (any ticket type or price stage above 0) also needs the workspace's identity verification to be approved. Otherwise publishing returns `409 IDENTITY_VERIFICATION_REQUIRED`: a `DRAFT` event stays `DRAFT` and is queued, and it publishes automatically within about 5 minutes of the approval. A `CANCELLED` or `COMPLETED` event is not queued, so publish it again after the approval. The same code is returned when you add the first paid ticket type to an event that is already public, and in that case nothing is written.
 
-To publish later instead, call `POST /events/{id}/schedule` with `publishAt`, or with `saleStartsAt` to publish now and open sales at that instant. `DELETE /events/{id}/schedule` clears a pending schedule.
+To publish later instead, call `POST /events/{id}/schedule` with `publishAt`, or with `saleStartsAt` to publish now and open sales at that instant. `DELETE /events/{id}/schedule` clears a pending schedule. A paid event of an unverified workspace can't be scheduled: it returns `409 IDENTITY_VERIFICATION_REQUIRED` and isn't queued, so schedule it after the approval.
 
   </Step>
   <Step title="Sell a ticket">
@@ -130,7 +130,7 @@ The response `data` holds `orderId`, `reference`, `status` (`pending`), the auth
   </Tab>
   <Tab title="Comp or offline sale (B2B API)">
 
-Record a sale that is already settled, such as a complimentary ticket or a sale paid outside FreeTicket. It is created as `CONFIRMED` and nothing is charged:
+Record a sale that is already settled, such as a complimentary ticket or a sale paid outside FreeTicket. It is created as `CONFIRMED` and the buyer isn't charged:
 
 ```bash
 curl -s -X POST $FT/sales \
@@ -146,7 +146,7 @@ curl -s -X POST $FT/sales \
   }'
 ```
 
-With `comp: true` the unit price is zero. The `Idempotency-Key` makes retries safe. See [Idempotency](/guides/conventions#idempotency).
+With `comp: true` the unit price is zero, and the workspace is charged a courtesy fee of 500 COP plus VAT per ticket, deducted from the settlement. While sales are paused, only comps can be issued: anything else returns `409 SALE_CLOSED`. The `Idempotency-Key` makes retries safe. See [Idempotency](/guides/conventions#idempotency).
 
   </Tab>
 </Tabs>
@@ -164,7 +164,7 @@ curl -s "$FT/reports/inventory?eventId=$EVENT_ID" \
   -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
 ```
 
-`GET /sales/{id}/tickets` returns the individual tickets of a sale, each with its ticket code.
+`GET /sales/{id}/tickets` returns the individual tickets of a sale, each with its ticket code (`null` unless you are `ADMIN` without section limits).
 
   </Step>
   <Step title="Check tickets in at the door">
@@ -179,7 +179,7 @@ curl -s -X POST $FT/tickets/<ticket-code>/checkin \
   -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
 ```
 
-Door staff only need the `STAFF` role.
+Door staff only need the `STAFF` role. If they are assigned to some events or dates, other tickets return `404`. A voided ticket returns `409 TICKET_VOIDED`, and one for a cancelled date `409 EVENT_DATE_CANCELLED`.
 
   </Step>
 </Steps>
@@ -194,7 +194,7 @@ Door staff only need the `STAFF` role.
 | Refund a whole sale, or some of its tickets | `POST /sales/{id}/refund`, with optional `items` | `ft sales refund <id> --data <json>` |
 | Find out why a sale didn't go through | `GET /sales/{id}/attempts` | `ft sales attempts <id>` |
 
-Cancelling an event doesn't refund anyone. Refund each sale separately. A reassigned ticket keeps its ticket code and original price, and the buyer isn't notified until you resend it with `POST /tickets/{ticketCode}/resend`. Whether a refund returns the money automatically depends on the payment method. The [refund operation](/reference/v1) describes each case.
+Cancelling an event doesn't refund anyone. Refund each sale separately. A reassigned ticket keeps its ticket code and original price, and the buyer isn't notified until you resend it with `POST /tickets/{ticketCode}/resend`. Whether a refund returns the money automatically depends on the payment method. A card terminal sale returns `409 MANUAL_REFUND_REQUIRED` with the amount: return it on the terminal, then repeat the call with `acknowledge_manual: true`. The [refund operation](/reference/v1) describes each case.
 
 ## The same flow from the CLI
 

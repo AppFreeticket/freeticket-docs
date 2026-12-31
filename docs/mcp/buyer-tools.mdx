@@ -1,0 +1,64 @@
+---
+title: Buyer tools (B2C)
+description: "FreeTicket MCP tools for buyers and their agents: find events, check live prices, create an order with a payment link, and manage a buyer's tickets, membership and profile."
+seo:
+  title: FreeTicket MCP tools for buyers
+sidebar:
+  label: "Tools: buyers (B2C)"
+---
+
+These tools help a person **find and buy tickets**, or look after what they already bought. The tools to run an organizer's workspace are in [Organizer tools](/mcp/tools).
+
+The assistant never processes a payment. Tools that sell return a link, and the buyer pays there.
+
+## Public (no account)
+
+Available on `/mcp` with or without sign-in, and on `/mcp/public`.
+
+| Tool | Does |
+| --- | --- |
+| `public_events_list` | Search the catalog of published events |
+| `public_events_get` | Event detail by slug |
+| `public_events_availability` | Live stock and buyer prices per date and ticket type. Check it before creating an order. |
+| `public_orders_create` | Create an order and return the payment link for the buyer |
+| `public_orders_get` | Order status (`pending`, `paid`, `expired`, `cancelled`), plus its tickets once paid. It never returns ticket codes: the QR reaches the buyer by email and in their account. |
+| `public_tickets_resend` | Resend the ticket email to the buyer's original address. At most 1 per minute and 5 per hour per order. |
+
+Public ordering covers general admission tickets that are not members-only.
+
+## Buyer session
+
+These 19 tools act for one signed-in buyer. They appear only when the connection carries a buyer session in the `X-Customer-Session` header (`FT_CUSTOMER_SESSION` over stdio). The session is never a tool argument. See [Credentials](/mcp/authentication#buyer-sessions), and [Buyer accounts](/guides/buyer-accounts#sign-the-buyer-in) to get one.
+
+| Tool | Does |
+| --- | --- |
+| `customer_me` · `customer_profile` · `customer_profile_update` | The buyer's account, and their name and phone |
+| `customer_tickets` · `customer_ticket_get` | The buyer's tickets |
+| `customer_ticket_cancel` | Cancel a purchase that isn't paid yet. **Destructive.** |
+| `customer_order_pending` · `customer_order_get` | The order left unfinished, to resume it, or the status of one order |
+| `customer_order_release` | Release the pending order and its stock. **Destructive.** |
+| `customer_membership` · `customer_subscribe` | The buyer's membership in a workspace, or the payment URL to join a plan |
+| `customer_subscription_cancel` | Cancel the buyer's membership in a workspace. **Destructive.** |
+| `customer_addresses_list` · `customer_addresses_create` · `customer_addresses_update` | Saved shipping addresses, up to 10 |
+| `customer_addresses_delete` | Delete a saved address. **Destructive.** |
+| `customer_newsletter` · `customer_newsletter_unsubscribe` | Whether the buyer gets a workspace's newsletter, and unsubscribing |
+| `customer_logout` | End the buyer session |
+
+Subscribing to a newsletter is not a tool, because it records the buyer's own consent to a text they must read.
+
+## Community, live chat and merch orders
+
+These 19 tools need **both** an enterprise service key and a buyer session. The organization comes from the key, and the buyer from the session. The hosted server doesn't accept raw keys, so run them over [stdio](/mcp/authentication#local-stdio) with `FT_API_KEY` and `FT_CUSTOMER_SESSION`.
+
+| Tool | Does |
+| --- | --- |
+| `customer_community_me` · `customer_community_channels` | The buyer's state in the community, and its channels |
+| `customer_community_feed` · `customer_community_post_get` · `customer_community_comments` | Posts and their comments |
+| `customer_community_comments_create` | Comment on a post |
+| `customer_community_comments_delete` | Delete the buyer's own comment. **Destructive.** |
+| `customer_community_react` · `customer_community_unreact` | React to a post, or remove the reaction |
+| `customer_community_posts_report` · `customer_community_comments_report` | Report a post or a comment |
+| `customer_community_meetups` · `customer_community_meetups_get` | Upcoming meetups |
+| `customer_community_rsvp` · `customer_community_rsvp_cancel` | RSVP to a meetup, or cancel it |
+| `customer_live_chat` · `customer_live_chat_send` | Read a live stream's chat, or send a message |
+| `merch_orders_lookup` · `customer_merch_orders` | One merch order by its code, or all of the buyer's |

@@ -5,13 +5,13 @@ seo:
   title: API de boletería para eventos, CLI y servidor MCP
 ---
 
-FreeTicket es una plataforma de boletería para eventos en vivo en Colombia y Latinoamérica. Organizadores, venues y artistas la usan para publicar eventos, vender boletas con código QR, gestionar membresías y validar el ingreso en la puerta. Todo lo que hace el panel también está disponible desde código, a través de cuatro superficies que comparten un mismo contrato OpenAPI 3.1:
+FreeTicket es una plataforma de boletería para eventos en vivo en Colombia y Latinoamérica. Organizadores, venues y artistas la usan para publicar eventos, vender boletas con código QR, gestionar membresías y validar el ingreso en la puerta. Desde código puedes usarla por dos lados: como **organizador** que opera un workspace (B2B), o para un **comprador** que quiere boletas (B2C).
 
 <CardGroup cols={2}>
-  <Card title="API REST B2B" href="/guides" icon="code">
+  <Card title="API REST B2B: organizadores" href="/guides" icon="code">
     `/api/v1` con una API key: eventos, tipos de boleta, ventas, reembolsos, check-in, membresías, informes y liquidaciones.
   </Card>
-  <Card title="API pública de la tienda" href="/guides/public-api" icon="store">
+  <Card title="API pública: compradores (B2C)" href="/guides/public-api" icon="store">
     `/api/public`, sin key: eventos publicados, disponibilidad en vivo, órdenes con link de pago y reenvío de boletas.
   </Card>
   <Card title="CLI" href="/cli" icon="terminal">
@@ -28,6 +28,7 @@ FreeTicket es una plataforma de boletería para eventos en vivo en Colombia y La
 | --- | --- |
 | Integrar FreeTicket en tu propio backend o sitio web | [API REST B2B](/guides) |
 | Vender boletas desde tu propia tienda o chatbot, sin cuenta | [API pública de la tienda](/guides/public-api) |
+| Mostrarle a un comprador sus boletas, o vender sillas numeradas | [Cuentas de comprador](/guides/buyer-accounts) |
 | Ejecutar operaciones puntuales o scripts de shell sobre tu workspace | [CLI](/cli) |
 | Preguntarle a un asistente de IA por tus eventos, ventas e informes, o dejar que los opere | [Servidor MCP](/mcp) |
 | Enseñarle a un agente de programación los comandos, herramientas y reglas de producto de FreeTicket | [Skills para agentes](/mcp/skills) |
@@ -58,7 +59,7 @@ Ambas referencias se generan a partir de los contratos OpenAPI 3.1 que sirve la 
   <Card title="Referencia de la API B2B" href="/reference/v1" icon="book-open">
     Eventos, fechas, tipos de boleta, ventas, boletas, membresías, venues, staff, informes, liquidaciones, descuentos, webhooks, contenido, workspaces y API keys, además de productos, merch, lista de espera, configuración del sitio web y de la organización, artistas y lineups, y los endpoints de sitios headless: configuración del sitio, rifas y formularios, solicitudes de cortesías, newsletter, comunidad de compradores y chat en vivo.
   </Card>
-  <Card title="Referencia de la API pública" href="/reference/public" icon="globe">
+  <Card title="Referencia de la API B2C" href="/reference/public" icon="globe">
     Catálogo anónimo de eventos, disponibilidad en vivo, órdenes y reenvío de boletas.
   </Card>
 </CardGroup>

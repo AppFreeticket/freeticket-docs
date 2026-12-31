@@ -61,7 +61,7 @@ curl -s -X POST $FT/events \
     "description": "Una noche de música en vivo.",
     "venueId": "'"$VENUE_ID"'",
     "dates": [
-      { "startsAt": "2026-12-12T01:00:00Z", "timezone": "America/Bogota" }
+      { "startsAt": "2027-06-12T01:00:00Z", "timezone": "America/Bogota" }
     ]
   }'
 ```
@@ -90,7 +90,7 @@ curl -s -X POST $FT/ticket-types \
   }'
 ```
 
-Guarda `data.id` como `TICKET_TYPE_ID`. La respuesta también incluye el desglose que ve el comprador (`buyerServiceFee`, `iva`, `buyerTotal`): el precio que el comprador paga realmente por unidad. Define `saleStartsAt` y `saleEndsAt` para abrir y cerrar la venta según un horario. `name` admite hasta 100 caracteres y `price` hasta 9.999.999.999. Los valores fuera de rango devuelven `422`.
+Guarda `data.id` como `TICKET_TYPE_ID`. La respuesta también incluye el desglose que ve el comprador (`buyerServiceFee`, `iva`, `buyerTotal`): el precio que el comprador paga realmente por unidad. Define `saleStartsAt` y `saleEndsAt` para abrir y cerrar la venta según un horario, y `priceStages` para tener hasta 5 precios anteriores. `maxPerCustomer` limita cuántas puede tener un comprador, 6 por defecto. `name` admite hasta 100 caracteres y `price` hasta 9.999.999.999. Los valores fuera de rango devuelven `422`.
 
   </Step>
   <Step title="Publica">
@@ -105,7 +105,7 @@ Para publicar se necesita al menos una fecha futura. Si no la hay, devuelve `409
 
 Un evento pago (cualquier tipo de boleta o etapa de precio mayor a 0) también necesita que la verificación de identidad del workspace esté aprobada. Si no, publicar devuelve `409 IDENTITY_VERIFICATION_REQUIRED`: un evento `DRAFT` sigue en `DRAFT` y queda en cola, y se publica automáticamente unos 5 minutos después de la aprobación. Un evento `CANCELLED` o `COMPLETED` no queda en cola, así que publícalo de nuevo después de la aprobación. El mismo código se devuelve cuando agregas el primer tipo de boleta pago a un evento que ya es público, y en ese caso no se escribe nada.
 
-Para publicar más tarde, llama a `POST /events/{id}/schedule` con `publishAt`, o con `saleStartsAt` para publicar ahora y abrir la venta en ese instante. `DELETE /events/{id}/schedule` borra una programación pendiente.
+Para publicar más tarde, llama a `POST /events/{id}/schedule` con `publishAt`, o con `saleStartsAt` para publicar ahora y abrir la venta en ese instante. `DELETE /events/{id}/schedule` borra una programación pendiente. Un evento pago de un workspace sin verificar no se puede programar: devuelve `409 IDENTITY_VERIFICATION_REQUIRED` y no queda en cola, así que prográmalo después de la aprobación.
 
   </Step>
   <Step title="Vende una boleta">
@@ -130,7 +130,7 @@ El `data` de la respuesta trae `orderId`, `reference`, `status` (`pending`), el 
   </Tab>
   <Tab title="Cortesía o venta por fuera (API B2B)">
 
-Registra una venta que ya está saldada, como una cortesía o una venta pagada por fuera de FreeTicket. Se crea como `CONFIRMED` y no se cobra nada:
+Registra una venta que ya está saldada, como una cortesía o una venta pagada por fuera de FreeTicket. Se crea como `CONFIRMED` y al comprador no se le cobra:
 
 ```bash
 curl -s -X POST $FT/sales \
@@ -146,7 +146,7 @@ curl -s -X POST $FT/sales \
   }'
 ```
 
-Con `comp: true` el precio unitario es cero. El `Idempotency-Key` hace que los reintentos sean seguros. Consulta [Idempotencia](/guides/conventions#idempotency).
+Con `comp: true` el precio unitario es cero, y al workspace se le cobra una tarifa de cortesía de 500 COP más IVA por boleta, que se descuenta de la liquidación. Con la venta en pausa solo se pueden emitir cortesías: lo demás devuelve `409 SALE_CLOSED`. El `Idempotency-Key` hace que los reintentos sean seguros. Consulta [Idempotencia](/guides/conventions#idempotency).
 
   </Tab>
 </Tabs>
@@ -164,7 +164,7 @@ curl -s "$FT/reports/inventory?eventId=$EVENT_ID" \
   -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
 ```
 
-`GET /sales/{id}/tickets` devuelve las boletas individuales de una venta, cada una con su código de boleta.
+`GET /sales/{id}/tickets` devuelve las boletas individuales de una venta, cada una con su código de boleta (`null` salvo que seas `ADMIN` sin límite de secciones).
 
   </Step>
   <Step title="Valida las boletas en la puerta">
@@ -179,7 +179,7 @@ curl -s -X POST $FT/tickets/<ticket-code>/checkin \
   -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
 ```
 
-El personal de la puerta solo necesita el rol `STAFF`.
+El personal de la puerta solo necesita el rol `STAFF`. Si está asignado a algunos eventos o fechas, las demás boletas devuelven `404`. Una boleta anulada devuelve `409 TICKET_VOIDED`, y una de una fecha cancelada, `409 EVENT_DATE_CANCELLED`.
 
   </Step>
 </Steps>
@@ -194,7 +194,7 @@ El personal de la puerta solo necesita el rol `STAFF`.
 | Reembolsar una venta completa, o algunas de sus boletas | `POST /sales/{id}/refund`, con `items` opcional | `ft sales refund <id> --data <json>` |
 | Averiguar por qué una venta no se completó | `GET /sales/{id}/attempts` | `ft sales attempts <id>` |
 
-Cancelar un evento no le reembolsa a nadie. Reembolsa cada venta por separado. Una boleta reasignada conserva su código y su precio original, y el comprador no recibe aviso hasta que se la reenvías con `POST /tickets/{ticketCode}/resend`. Que un reembolso devuelva el dinero automáticamente depende del medio de pago. La [operación de reembolso](/reference/v1) describe cada caso.
+Cancelar un evento no le reembolsa a nadie. Reembolsa cada venta por separado. Una boleta reasignada conserva su código y su precio original, y el comprador no recibe aviso hasta que se la reenvías con `POST /tickets/{ticketCode}/resend`. Que un reembolso devuelva el dinero automáticamente depende del medio de pago. Una venta por datáfono devuelve `409 MANUAL_REFUND_REQUIRED` con el monto: devuélvelo en el datáfono y repite la llamada con `acknowledge_manual: true`. La [operación de reembolso](/reference/v1) describe cada caso.
 
 ## El mismo flujo desde el CLI [#the-same-flow-from-the-cli]
 

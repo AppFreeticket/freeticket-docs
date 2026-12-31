@@ -19,13 +19,14 @@ Call these endpoints from your server (a backend for frontend), never from the b
 
 | Method | Path | Buyer session | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/site` | No | Site configuration and public identity |
+| `GET` · `PUT` | `/site` | No | Site configuration and public identity |
 | `GET` | `/raffles/{slug}` | No | Definition of a raffle or form |
 | `POST` | `/raffles/{slug}/entries` | No | Anonymous entry to a raffle or form |
 | `POST` | `/courtesy-requests` | No | Request a courtesy invitation |
 | `POST` | `/waitlist` | Optional | Join a per-city waitlist. With a session, the entry is linked to the buyer. |
 | `GET` · `POST` · `DELETE` | `/customer/newsletter` | Required | Newsletter status, subscribe, unsubscribe |
-| `GET` | `/customer/membership` | Required | The buyer's membership in this workspace |
+| `POST` · `GET` | `/customer/purchase-sessions*`, `/customer/orders*` | Required | Sell on your own domain. See [Buyer accounts](/guides/buyer-accounts#buy-inside-your-own-site). |
+| `GET` | `/customer/membership` · `/customer/membership/charges` | Required | The buyer's membership in this workspace, and what they paid for it |
 | `GET` | `/customer/community/*` | Optional | Feed, posts, comments, channels, meetups, buyer state |
 | `POST` · `DELETE` | `/customer/community/*` | Required | Comment, react, report, RSVP |
 | `GET` · `POST` | `/customer/lives/{id}/chat*` | Required | Live chat history, Realtime token, send a message |
@@ -34,7 +35,7 @@ Each operation's full schema and error codes are in the [reference](/reference/v
 
 ## Buyer session
 
-The buyer signs in on FreeTicket and comes back to your landing with a one-time token (single use, valid for 60 seconds). Your server exchanges it for a session token. This endpoint lives outside `/api/v1` and answers without the `data` envelope:
+You can sign the buyer in on your own page [with an email code](/guides/buyer-accounts#sign-the-buyer-in), or on FreeTicket with the flow below. The buyer signs in on FreeTicket and comes back to your landing with a one-time token (single use, valid for 60 seconds). Your server exchanges it for a session token. This endpoint lives outside `/api/v1` and answers without the `data` envelope:
 
 ```bash
 curl -s -X POST https://admin.appfreeticket.com/api/customer-auth/enterprise-exchange \
@@ -65,10 +66,10 @@ On `/customer/*`, a `503 SESSION_UNAVAILABLE` with `Retry-After` means the sessi
 | --- | --- |
 | `domain` | Bare host of the site, for example `example.com` |
 | `status` | Always `ACTIVE`. A workspace without an active site gets `404`. |
-| `config` | SiteConfig v1, always complete with defaults: which `modules` to show (`shows`, `membresias`, `enVivo`, `media`, `listaDeEspera`, `newsletter`, `tienda`, `comunidad`, `encuentros`, `formularios`), hero, SEO and FAQ |
+| `config` | SiteConfig v1, always complete with defaults: which `modules` to show (`shows`, `membresias`, `enVivo`, `media`, `listaDeEspera`, `newsletter`, `tienda`, `comunidad`, `encuentros`, `formularios`, and `compraEnSitio` to sell on the site itself, off by default), hero, SEO and FAQ |
 | `identity` | `name`, `bio`, `logoUrl` and `socials` (`instagram`, `tiktok`, `youtube`) |
 
-The artist edits all of it in the dashboard. A key restricted to specific events gets `403 EVENT_SCOPE_FORBIDDEN`.
+The artist edits all of it in the dashboard. An `ADMIN` can also save it with `PUT /site` or [`ft site update`](/cli/commands#your-own-site): `config` is a full replacement, so read it first, and `identity` is partial. A social link that isn't from its own network returns `400 INVALID_SOCIAL_URL` and nothing is saved. A key restricted to specific events gets `403 EVENT_SCOPE_FORBIDDEN`.
 
 ## Raffles and forms
 

@@ -46,7 +46,7 @@ ft events create --data @event.json --json | jq -r '.id'
 
 ## Non-interactive deletes
 
-`delete`, `events cancel` and `api-keys revoke` ask for confirmation. Without a terminal, for example in CI or a pipe, the command fails with exit code `1` and points at `--yes`, so `ft … delete && next-step` never runs `next-step` by mistake. Pass `--yes`:
+`delete`, `events cancel`, `site update`, `staff set-access`, `api-keys revoke` and `ft api` writes ask for confirmation. Without a terminal, for example in CI or a pipe, the command fails with exit code `1` and points at `--yes`, so `ft … delete && next-step` never runs `next-step` by mistake. Pass `--yes`:
 
 ```bash
 ft discounts delete "$DISCOUNT_ID" --yes
@@ -55,7 +55,7 @@ ft discounts delete "$DISCOUNT_ID" --yes
 ## Exit codes and errors
 
 - `0`: success.
-- `1`: any failure, including a refused confirmation, or every workspace or account failing on a multi-workspace list. The API error (`status`, `code`, `message`) and a hint print to stderr.
+- `1`: any failure, including a refused confirmation, or every workspace or account failing on a multi-workspace list. The API error (`status`, `code`, `message`) and a hint for that `code` print to stderr.
 
 | Status | Hint |
 | --- | --- |

@@ -39,7 +39,7 @@ export default defineConfig({
       { label: "CLI", path: "/cli", icon: "terminal" },
       { label: "MCP", path: "/mcp", icon: "sparkles" },
       { label: { en: "B2B API", es: "API B2B" }, path: "/reference/v1", icon: "code" },
-      { label: { en: "Public API", es: "API pública" }, path: "/reference/public", icon: "globe" },
+      { label: { en: "B2C API", es: "API B2C" }, path: "/reference/public", icon: "globe" },
     ],
   },
   seo: {
@@ -79,8 +79,8 @@ export default defineConfig({
       details: [
         "FreeTicket is a ticketing platform for live events in Colombia and Latin America: organizers publish events, sell tickets with QR codes, run memberships and check people in at the door.",
         "",
-        "- To find or buy tickets for a buyer, use the anonymous public API at `https://appfreeticket.com/api/public` (no key). Payment is always completed by a person through the returned `checkoutUrl`.",
-        "- To operate an organizer workspace, use the B2B API at `https://admin.appfreeticket.com/api/v1` with `Authorization: Bearer ft_live_…`, the `ft` CLI (`npm install -g @freeticket/cli`, then `ft login`), or the hosted MCP server at `https://mcp.appfreeticket.com/mcp` (OAuth 2.1, Streamable HTTP).",
+        "- B2C. To find or buy tickets for a buyer, use the anonymous public API at `https://appfreeticket.com/api/public` (no key). Payment is always completed by a person through the returned `checkoutUrl`. For a signed-in buyer (tickets, orders, membership), use `https://admin.appfreeticket.com/api/v1/customer` with an `X-Customer-Session` header.",
+        "- B2B. To operate an organizer workspace, use the B2B API at `https://admin.appfreeticket.com/api/v1` with `Authorization: Bearer ft_live_…`, the `ft` CLI (`npm install -g @freeticket/cli`, then `ft login`), or the hosted MCP server at `https://mcp.appfreeticket.com/mcp` (OAuth 2.1, Streamable HTTP).",
         "- Agent skills: `npx skills add AppFreeticket/agent-skills`.",
         "- Contracts: `https://admin.appfreeticket.com/api/v1/openapi.json` and `https://appfreeticket.com/api/public/openapi.json`. Platform overview with live events: `https://appfreeticket.com/llms.txt`.",
       ].join("\n"),

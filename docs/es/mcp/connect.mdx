@@ -11,7 +11,7 @@ Todos los clientes usan la misma URL del servidor:
 https://mcp.appfreeticket.com/mcp
 ```
 
-Al conectarte, el cliente abre una página de inicio de sesión de FreeTicket. Elige **Continue with FreeTicket**, inicia sesión con tu cuenta de siempre y aprueba. La conexión llega a todos los workspaces de tu cuenta, y no hay key que copiar. Marca **Read only** en esa página si el asistente solo debe leer. Consulta [Credenciales](/mcp/authentication) para las demás opciones.
+Al conectarte, el cliente abre una página de inicio de sesión de FreeTicket. Elige **Continue with FreeTicket**, inicia sesión con tu cuenta de siempre y aprueba. La conexión llega a todos los workspaces de tu cuenta, y no hay key que copiar. Marca **Solo lectura** en esa página si el asistente solo debe leer. Consulta [Credenciales](/mcp/authentication) para las demás opciones.
 
 <Tabs>
   <Tab title="Claude (claude.ai y escritorio)">
@@ -107,16 +107,18 @@ Una vez conectado, pregúntale a tu asistente:
 - "Lista mis eventos publicados y sus próximas fechas."
 - "¿Cómo fueron las ventas en los últimos 30 días?"
 - "Muéstrame el inventario del próximo evento, por tipo de boleta."
+- "¿Qué puede hacer Ana en mi workspace?"
 - "Busca eventos de comedia en Bogotá este mes."
 
 ## Solución de problemas [#troubleshooting]
 
 | Síntoma | Causa probable |
 | --- | --- |
+| Falta `sales_refund`, `plans_create` o `products_create` | Ya no son herramientas. Usa el panel, la API o el [CLI](/cli/commands). |
 | Solo aparecen herramientas `public_*` | Te conectaste a `/mcp/public` |
 | Aparecen herramientas de workspace pero devuelven `401` | El cliente no completó el inicio de sesión en `/mcp`. Conéctate o reconéctate. |
 | Una herramienta de escritura devuelve `403` | Tu rol en ese workspace no alcanza |
-| Faltan las herramientas de escritura | La conexión es de solo lectura. Reconéctate sin **Read only**. |
+| Faltan las herramientas de escritura | La conexión es de solo lectura. Reconéctate sin **Solo lectura**. |
 | Una lista llega vacía | La conexión está fijada a otro workspace, o un argumento `workspace` la acotó. Pídele al asistente que llame a `whoami`. |
 | `401` después de un tiempo | La key detrás de la conexión fue revocada, o la sesión llegó a su límite de 90 días. Reconéctate. |
 | `429` | Demasiadas peticiones anónimas desde tu IP. Espera lo que indica `Retry-After`. |

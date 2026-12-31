@@ -35,7 +35,7 @@ Tu integración nunca maneja datos de tarjetas. `POST /orders` devuelve un link 
 curl -s "https://appfreeticket.com/api/public/events?q=concierto&city=Bogotá&sort=date_asc"
 ```
 
-Filtros: `q`, `city`, `from` y `to` (ISO 8601), `page`, `pageSize` (20 por defecto, hasta 50) y `sort` (`date_asc`, `price_asc`, `price_desc`). Cada resultado tiene un `slug`, su próxima fecha y dos precios "desde": `priceFrom` (base) y `buyerTotalFrom` (lo que paga el comprador por una unidad). El catálogo se puede cachear sin problema y no contiene datos personales.
+Filtros: `q`, `city`, `from` y `to` (ISO 8601, en hora de Bogotá si no traen offset), `page`, `pageSize` (20 por defecto, hasta 50) y `sort` (`date_asc`, `price_asc`, `price_desc`). Cada resultado tiene un `slug`, su próxima fecha y dos precios "desde": `priceFrom` (base) y `buyerTotalFrom` (lo que paga el comprador por una unidad). El catálogo se puede cachear sin problema y no contiene datos personales.
 
   </Step>
   <Step title="Consulta la disponibilidad">
@@ -83,7 +83,7 @@ curl -s https://appfreeticket.com/api/public/orders/<orderId>
 
 `status` es `pending`, `paid`, `expired` o `cancelled`. Mientras la orden está `pending`, se repite `expiresAt` para que puedas retomar la cuenta regresiva después de recargar. Cuando queda `paid`, `tickets[]` lista las boletas emitidas, y el comprador las recibe por correo.
 
-El `ticketCode` de cada boleta sigue en `null` hasta que falten 72 horas o menos para el evento, la misma regla del portal del comprador. Antes de eso, muestra cuándo estará disponible el código y vuelve a consultar la orden más tarde.
+Aquí `ticketCode` siempre es `null`, porque conocer el id de una orden no debe bastar para leer su QR. El comprador recibe el QR por correo y en su cuenta. Para mostrarlo en tu app, inicia la sesión del comprador y usa [`GET /customer/tickets`](/guides/buyer-accounts#tickets-and-the-qr). `voidedAt` trae la fecha si el organizador anuló esa boleta.
 
   </Step>
 </Steps>
@@ -97,20 +97,23 @@ El `ticketCode` de cada boleta sigue en `null` hasta que falten 72 horas o menos
 | `MEMBERS_ONLY` | La boleta está reservada para miembros |
 | `NOT_AVAILABLE` | El evento o la fecha no está publicado, o ya ocurrió |
 | `EXTERNAL_SALE` | El evento se vende en otro sitio |
-| `SALE_CLOSED` | Fuera de la ventana de venta |
+| `SALE_CLOSED` | Fuera de la ventana de venta, o el organizador pausó la venta |
 | `QUEUE_REQUIRED` | La fecha se vende a través de una sala de espera virtual. Envía al comprador a `details.waitingRoomUrl`, una URL absoluta, tal como llega. |
 | `MULTIPLE_ORGS` | Los ítems pertenecen a organizadores distintos |
 | `MIXED_CURRENCY` | Los ítems usan monedas distintas |
 | `SEAT_NOT_AVAILABLE` | Una silla solicitada ya está vendida o reservada |
 | `ADDON_SOLD_OUT` | Se agotó un producto que viene con la boleta |
+| `DEMO_ACCOUNT` | El evento es de una cuenta demo, que no recibe pagos reales |
 
-La creación de órdenes tiene límite de tasa por IP, y cada respuesta trae los headers `RateLimit-Policy` y `RateLimit`. Ante un `429`, espera los segundos que indica `Retry-After`. Consulta [Límites de tasa](/guides/conventions#rate-limits).
+Un cuerpo inválido devuelve `422`, y `error.details` nombra cada campo.
+
+El catálogo permite 120 peticiones por minuto por IP, y la creación de órdenes tiene su propio límite. Todas las respuestas, salvo `GET /orders/{id}`, traen los headers `RateLimit-Policy` y `RateLimit`. Ante un `429`, espera los segundos que indica `Retry-After`. Consulta [Límites de tasa](/guides/conventions#rate-limits).
 
 ## Sillas numeradas [#numbered-seats]
 
 Para los tipos de boleta con silla asignada, la disponibilidad incluye `availableSeats`: la etiqueta exacta de cada silla libre. Pasa una etiqueta por unidad en `items[].seats`.
 
-Las órdenes con sillas también requieren una **sesión de comprador**. Envíala en el header `X-Customer-Session`, o el navegador envía la cookie `ft-customer`. Sin sesión, la API devuelve `401 CUSTOMER_SESSION_REQUIRED`. Las sillas quedan reservadas con el mismo vencimiento que el stock y se liberan si la orden no se paga. Las órdenes con sillas quedan asociadas a la cuenta del comprador. Las órdenes de admisión general siguen siendo anónimas.
+Las órdenes con sillas también requieren una **sesión de comprador**. Envíala en el header `X-Customer-Session`, o el navegador envía la cookie `ft-customer`. Consíguela con un código por correo: mira [Cuentas de comprador](/guides/buyer-accounts#sign-the-buyer-in). Sin sesión, la API devuelve `401 CUSTOMER_SESSION_REQUIRED`. Las sillas quedan reservadas con el mismo vencimiento que el stock y se liberan si la orden no se paga. Las órdenes con sillas quedan asociadas a la cuenta del comprador. Las órdenes de admisión general siguen siendo anónimas.
 
 ## Reenviar boletas [#resend-tickets]
 
@@ -120,7 +123,7 @@ curl -s -X POST https://appfreeticket.com/api/public/tickets/<ticket-code>/resen
   -d '{ "email": "laura@example.com" }'
 ```
 
-Esto reenvía el correo de la boleta a la dirección usada en la compra. El `email` opcional debe coincidir con ella. Si la boleta fue transferida, solo se reenvía esa boleta, a su titular actual. La respuesta muestra la dirección enmascarada. Se limita a un reenvío por minuto por código de boleta.
+Esto reenvía el correo de la boleta a la dirección usada en la compra. El `email` opcional debe coincidir con ella. Si la boleta fue transferida, solo se reenvía esa boleta, a su titular actual. La respuesta muestra la dirección enmascarada. Se limita a 1 reenvío por minuto y 5 por hora por orden.
 
 ## Alcance [#scope]
 
@@ -129,4 +132,4 @@ Esto reenvía el correo de la boleta a la dirección usada en la compra. El `ema
 - Una orden no puede mezclar organizadores ni monedas.
 - El pago siempre lo completa una persona en el checkout de FreeTicket. Un agente encuentra el evento y entrega el link.
 
-Los agentes de IA pueden usar estas mismas operaciones como herramientas `public_*` en el [servidor MCP](/mcp/tools#public-no-credential), sin cuenta.
+Los agentes de IA pueden usar estas mismas operaciones como herramientas `public_*` en el [servidor MCP](/mcp/buyer-tools#public-no-account), sin cuenta.

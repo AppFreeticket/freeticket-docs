@@ -1,0 +1,132 @@
+---
+title: Buyer accounts and purchases
+description: Sign a buyer in with an email code, then read their tickets, resume or pay an order, and manage their membership and profile through the FreeTicket API.
+seo:
+  title: "Buyer API: sign-in, tickets, orders and memberships"
+sidebar:
+  label: Buyer accounts
+---
+
+The `/customer/*` endpoints act for **one signed-in buyer**: their tickets, their orders, their membership. Use them when the anonymous [public API](/guides/public-api) isn't enough, for example to show "my tickets" in your app or to sell numbered seats.
+
+- Base URL: `https://admin.appfreeticket.com/api/v1`
+- Credential: the buyer session, in the `X-Customer-Session` header
+- Reference: [/reference/v1](/reference/v1)
+
+An API key is not needed for most of them. An artist's own site adds its **enterprise service key**, which narrows the results to that workspace. See [Headless sites](/guides/headless-sites).
+
+## Sign the buyer in
+
+<Steps>
+  <Step title="Send the code">
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/v1/customer/auth/request \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "laura@example.com" }'
+```
+
+FreeTicket emails a 6-digit code. The response has `status: "sent"`, the masked address in `sent_to` and the lifetime of the code, in seconds, in `expires_in`. It is the same whether or not the account exists: a new account is created when the code is verified.
+
+  </Step>
+  <Step title="Exchange it for a session">
+
+```bash
+curl -s -X POST https://admin.appfreeticket.com/api/v1/customer/auth/verify \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "laura@example.com", "code": "123456" }'
+```
+
+`data.session_token` goes as is in `X-Customer-Session`, and `data.expires_in` is its lifetime in seconds. A wrong or expired code returns `401`.
+
+  </Step>
+  <Step title="Use the session">
+
+```bash
+curl -s https://admin.appfreeticket.com/api/v1/customer/tickets \
+  -H "X-Customer-Session: $SESSION"
+```
+
+  </Step>
+</Steps>
+
+Both sign-in endpoints are limited per client IP and send RateLimit headers. `POST /customer/logout` ends the session.
+
+:::warning
+The session gives access to the buyer's tickets. Store it like a password, and never write it to logs or pass it to an AI model as text.
+:::
+
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/customer/me` | Who the session belongs to |
+| `GET` · `PATCH` | `/customer/profile` | Name and phone. The email can't be changed. |
+| `GET` | `/customer/tickets` · `/customer/tickets/{id}` | The buyer's tickets, from confirmed purchases |
+| `POST` | `/customer/tickets/{id}/cancel` | Cancel a purchase that isn't paid yet. A paid one returns `409 REFUND_REQUIRED`: the organizer handles refunds. |
+| `POST` · `GET` | `/customer/purchase-sessions` · `/customer/purchase-sessions/{id}` | Open the buyer's purchase session, and read its state |
+| `POST` | `/customer/purchase-sessions/{id}/release` | Release its seats |
+| `GET` | `/customer/orders?eventDateId=<id>` | The purchase left unfinished for that event date whose hold is still alive, or `order: null` |
+| `POST` | `/customer/orders` | Reserve tickets |
+| `POST` | `/customer/orders/{id}/payment` · `/payment/card` · `/payment/pse` | Open the payment, charge a card, or pay by bank transfer (PSE) |
+| `GET` | `/customer/orders/{id}` | Order status, plus tickets once approved |
+| `POST` | `/customer/orders/{id}/release` | Give up the reservation |
+| `GET` | `/customer/membership` | Membership status in a workspace |
+| `GET` | `/customer/membership/charges` | First payment, renewals and lifetime payments, newest first |
+| `POST` | `/customer/subscriptions` · `/customer/subscriptions/cancel` | Join a plan (returns the payment URL), or cancel |
+| `GET` · `POST` · `PATCH` · `DELETE` | `/customer/addresses` · `/customer/addresses/{id}` | Up to 10 shipping addresses in Colombia |
+
+Without an API key, `/customer/membership`, `/customer/membership/charges` and `/customer/subscriptions/cancel` need a `workspaceId`: in the query for the reads, in the body for the cancel.
+
+## Tickets and the QR
+
+Each `ticketCode` is `null` until the event starts in 72 hours or less. If you draw the QR yourself, encode the validator URL, not the bare code: `https://admin.appfreeticket.com/dashboard/tickets/validar?code=<ticketCode>`. Before that, show a countdown. When the organizer voids a ticket, `voidedAt` is set and the code stays `null` for good: show it as voided. A voided ticket is not a refund.
+
+## Buy inside your own site
+
+If a payment link is enough, use [`POST /orders` on the public API](/guides/public-api#buy-flow). To keep the buyer on your page:
+
+<Steps>
+  <Step title="Open a purchase session">
+    `POST /customer/purchase-sessions` with `eventDateId` and a `deviceKey` that identifies the browser. A buyer has one live session at a time, and the latest wins. On a date with a seat map it returns the `holdToken` for the chart and `seatsDeadline`, up to 3 minutes away.
+  </Step>
+  <Step title="Reserve">
+    `POST /customer/orders` with the header `X-Purchase-Session: <id>` and the body `eventDateId`, one item (`ticketTypeId`, `quantity`, and `seats` on a seated date), the `holdToken` from the purchase session when you send seats, `buyer` (name, phone and ID document) and `returnUrl`. FreeTicket only uses `returnUrl` when it is on your registered enterprise domain, and ignores it otherwise. Optional: `discountCode`, and `attribution` with the `utm_*` values the buyer arrived with. If `free` is `true` the purchase is already confirmed, so skip the payment.
+  </Step>
+  <Step title="Pay">
+    Send the same `X-Purchase-Session` header on every payment call. `POST /customer/orders/{id}/payment` returns the configuration of the payment widget. With `publicKey`, mount the Mercado Pago Payment Brick and send its token to `/payment/card`, or call `/payment/pse` and redirect to `redirectUrl`. With `apiKey` and `renderMode`, mount the Bold button.
+  </Step>
+  <Step title="Confirm">
+    Poll `GET /customer/orders/{id}` until `status` is `approved` or `rejected`. `pending` is normal, because some payment methods take a while. Never infer the result from the return URL.
+  </Step>
+</Steps>
+
+Repeating `/payment/card` after a lost response is safe: a sale that is already paid returns `approved` without charging again.
+
+| `error.details.reason` | What to do |
+| --- | --- |
+| `sold_out` | No stock left |
+| `queue_turn_required` | The buyer needs a turn in the waiting room |
+| `seats_not_held` | The seats are no longer held. Choose them again. |
+| `members_only` | The ticket is for members |
+| `sales_paused` (`409 SALES_PAUSED`) | The organizer paused sales for now. An order that already holds stock can still be paid. |
+| `pending_sale_in_progress` | The buyer has a half-paid purchase. Reopen it with `POST /customer/orders/{pendingSaleId}/payment`, or release it. |
+
+On a seated date, each buyer gets 3 attempts to choose seats. After that, `429 SEAT_BUDGET_EXHAUSTED` carries the wait in `Retry-After`.
+
+## Memberships
+
+`POST /customer/subscriptions` with a `planId` returns the URL where the buyer pays. When they come back, read `GET /customer/membership` again. It answers `409` when the buyer can't join:
+
+| Code | Meaning |
+| --- | --- |
+| `MEMBERSHIP_ALREADY_ACTIVE` | They already have an equal or higher plan |
+| `MEMBERSHIP_RENEWAL_IN_PROGRESS` | The plan just expired and its automatic charge is still being processed |
+| `MEMBERSHIP_SOLD_OUT` | The plan reached its member limit |
+| `MEMBERSHIP_CLOSED` | The plan takes no new members |
+
+The last two don't apply to someone who was already a member of that plan. After a cancellation the buyer keeps access until `expiresAt`, except on a lifetime plan, which ends at once.
+
+## From an AI agent
+
+The [MCP server](/mcp/buyer-tools) exposes most of these as `customer_*` tools when the connection carries the buyer session. Paying is never one of them.
