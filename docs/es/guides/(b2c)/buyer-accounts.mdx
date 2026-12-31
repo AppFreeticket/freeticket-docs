@@ -66,7 +66,7 @@ La sesión da acceso a las boletas del comprador. Guárdala como una contraseña
 | `POST` | `/customer/tickets/{id}/cancel` | Cancela una compra que aún no se paga. Una pagada devuelve `409 REFUND_REQUIRED`: los reembolsos los gestiona el organizador. |
 | `POST` · `GET` | `/customer/purchase-sessions` · `/customer/purchase-sessions/{id}` | Abre la sesión de compra del comprador y consulta su estado |
 | `POST` | `/customer/purchase-sessions/{id}/release` | Libera sus sillas |
-| `GET` | `/customer/orders` | La compra sin terminar cuya reserva sigue viva, o `order: null` |
+| `GET` | `/customer/orders?eventDateId=<id>` | La compra sin terminar para esa fecha del evento cuya reserva sigue viva, o `order: null` |
 | `POST` | `/customer/orders` | Reserva boletas |
 | `POST` | `/customer/orders/{id}/payment` · `/payment/card` · `/payment/pse` | Abre el pago, cobra una tarjeta o paga por PSE |
 | `GET` | `/customer/orders/{id}` | Estado de la orden, y sus boletas cuando se aprueba |
@@ -80,7 +80,7 @@ Sin API key, `/customer/membership`, `/customer/membership/charges` y `/customer
 
 ## Las boletas y el QR [#tickets-and-the-qr]
 
-Cada `ticketCode`, el contenido del QR, es `null` hasta que falten 72 horas o menos para el evento. Muestra una cuenta regresiva hasta entonces. Cuando el organizador anula una boleta, `voidedAt` trae la fecha y el código queda en `null` para siempre: muéstrala como anulada. Una boleta anulada no es un reembolso.
+Cada `ticketCode` es `null` hasta que falten 72 horas o menos para el evento. Si dibujas el QR tú mismo, codifica la URL del validador, no el código solo: `https://admin.appfreeticket.com/dashboard/tickets/validar?code=<ticketCode>`. Antes de eso, muestra una cuenta regresiva. Cuando el organizador anula una boleta, `voidedAt` trae la fecha y el código queda en `null` para siempre: muéstrala como anulada. Una boleta anulada no es un reembolso.
 
 ## Vende dentro de tu propio sitio [#buy-inside-your-own-site]
 
@@ -91,10 +91,10 @@ Si te basta con un link de pago, usa [`POST /orders` de la API pública](/guides
     `POST /customer/purchase-sessions` con `eventDateId` y un `deviceKey` que identifique el navegador. Cada comprador tiene una sola sesión viva, y gana la más reciente. En una fecha con mapa de sillas devuelve el `holdToken` para el mapa y `seatsDeadline`, a 3 minutos como máximo.
   </Step>
   <Step title="Reserva">
-    `POST /customer/orders` con el header `X-Purchase-Session: <id>` y en el cuerpo `eventDateId`, un ítem (`ticketTypeId`, `quantity`, y `seats` si la fecha tiene sillas), `buyer` (nombre, teléfono y documento) y `returnUrl`. Opcionales: `discountCode`, y `attribution` con los `utm_*` con los que llegó el comprador. Si `free` es `true` la compra ya está confirmada, así que omite el pago.
+    `POST /customer/orders` con el header `X-Purchase-Session: <id>` y en el cuerpo `eventDateId`, un ítem (`ticketTypeId`, `quantity`, y `seats` si la fecha tiene sillas), el `holdToken` de la sesión de compra cuando envías sillas, `buyer` (nombre, teléfono y documento) y `returnUrl`. FreeTicket solo usa `returnUrl` si está en tu dominio enterprise registrado; si no, lo ignora. Opcionales: `discountCode`, y `attribution` con los `utm_*` con los que llegó el comprador. Si `free` es `true` la compra ya está confirmada, así que omite el pago.
   </Step>
   <Step title="Paga">
-    `POST /customer/orders/{id}/payment` devuelve la configuración del widget de pago. Si trae `publicKey`, monta el Payment Brick de Mercado Pago y envía su token a `/payment/card`, o llama a `/payment/pse` y redirige a `redirectUrl`. Si trae `apiKey` y `renderMode`, monta el botón de Bold.
+    Envía el mismo header `X-Purchase-Session` en todas las llamadas de pago. `POST /customer/orders/{id}/payment` devuelve la configuración del widget de pago. Si trae `publicKey`, monta el Payment Brick de Mercado Pago y envía su token a `/payment/card`, o llama a `/payment/pse` y redirige a `redirectUrl`. Si trae `apiKey` y `renderMode`, monta el botón de Bold.
   </Step>
   <Step title="Confirma">
     Consulta `GET /customer/orders/{id}` hasta que `status` sea `approved` o `rejected`. `pending` es normal, porque algunos medios de pago tardan. Nunca deduzcas el resultado a partir de la URL de retorno.

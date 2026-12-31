@@ -22,7 +22,7 @@ Each command calls one [B2B API](/reference/v1) operation and needs the same min
 | `--full` | Lists | Show every field |
 | `--csv` | Lists and reports | CSV output |
 | `--data <json>` | Writes | Request body: inline JSON or `@file.json` |
-| `--yes` | Deletes, cancels, `site update`, `staff set-access`, `ft api` writes | Skip the confirmation prompt |
+| `--yes` | Deletes, `events cancel`, `api-keys revoke`, `site update`, `staff set-access`, `ft api` writes | Skip the confirmation prompt. `sales cancel`, `sales refund` and `subscriptions cancel` never ask: they run right away. |
 
 Write commands take the same JSON body the API does. The [API reference](/reference/v1) documents every field.
 
@@ -59,7 +59,7 @@ Write commands take the same JSON body the API does. The [API reference](/refere
 ft events create --data '{
   "name": "Concierto de prueba",
   "slug": "concierto-de-prueba",
-  "dates": [{ "startsAt": "2026-12-12T01:00:00Z", "timezone": "America/Bogota" }]
+  "dates": [{ "startsAt": "2027-06-12T01:00:00Z", "timezone": "America/Bogota" }]
 }'
 ```
 
@@ -127,7 +127,7 @@ A refund marks the sale as refunded, but the money only goes back automatically 
 
 ## Tickets (door operations)
 
-Tickets are addressed by their **ticket code**, the QR payload.
+Tickets are addressed by their **ticket code**, the code inside the QR.
 
 | Command | Role | Purpose |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ The ticket keeps its code and original price, and the buyer isn't notified: run 
 | `ft staff list` | ADMIN | Staff with access to the workspace. `--workspace-ids <a,b>` reads up to 25 workspaces in one call. |
 | `ft staff get <id>` | ADMIN | One staff member |
 | `ft staff create --data <json>` | ADMIN | Invite a person, with `name` and `email` |
-| `ft staff set-role <id> --data '{"role":"STAFF"}'` | ADMIN | Change a staff member's role: `ADMIN`, `STAFF`, `VIEWER` or `MERCH_MANAGER` |
+| `ft staff set-role <id> --data '{"role":"STAFF"}'` | ADMIN | Change a staff member's role. A workspace `ADMIN` can only assign `STAFF` or `VIEWER`. |
 | `ft staff get-access <id>` | ADMIN | What a person can do in the workspace, with its `revision` |
 | `ft staff set-access <id> --data <json>` | ADMIN | Replace everything a person can do. See [Staff access](#staff-access). |
 | `ft staff delete <id>` | ADMIN | Revoke their access to this workspace. Their account and other workspaces stay. |
@@ -179,7 +179,7 @@ ft staff set-access <id> --data '{"accessType":"personalizado","sections":["even
 
 | Field | Values |
 | --- | --- |
-| `accessType` | `admin` (everything), `validador` (tickets at the door), `personalizado` (only `sections`) or `lectura` (statistics of some events) |
+| `accessType` | `admin` (everything; a workspace `ADMIN` can't grant it), `validador` (tickets at the door), `personalizado` (only `sections`) or `lectura` (statistics of some events) |
 | `sections` | `inicio`, `eventos`, `validar`, `ventas`, `membresias`, `contenido`, `productos`, `pagina_web`, `comunicacion`, `informes`, `liquidaciones`, `tienda`, `perfil` |
 | `validatorEventIds` | Events they can validate. Left out or empty: all of them. |
 | `viewerEventIds` | Events they can see, with `lectura` |

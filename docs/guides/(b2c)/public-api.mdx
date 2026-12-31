@@ -107,7 +107,7 @@ curl -s https://appfreeticket.com/api/public/orders/<orderId>
 
 An invalid body returns `422`, and `error.details` names each field.
 
-The catalog allows 120 requests per minute per IP, and order creation has its own limit. Every response carries `RateLimit-Policy` and `RateLimit` headers. On `429`, wait for the number of seconds in `Retry-After`. See [Rate limits](/guides/conventions#rate-limits).
+The catalog allows 120 requests per minute per IP, and order creation has its own limit. Every response except `GET /orders/{id}` carries `RateLimit-Policy` and `RateLimit` headers. On `429`, wait for the number of seconds in `Retry-After`. See [Rate limits](/guides/conventions#rate-limits).
 
 ## Numbered seats
 

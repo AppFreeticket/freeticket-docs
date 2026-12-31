@@ -76,7 +76,7 @@ These stay in the dashboard, the API and the [CLI](/cli/commands), on purpose:
 | `tickets_checkin` | Admit a ticket at the door |
 | `tickets_checkin_undo` | Undo a check-in after a wrong scan. **Destructive.** |
 | `tickets_resend` | Resend a ticket email |
-| `tickets_reassign` | Move a sold ticket to another date or ticket type, for a postponement. Voids the previous QR. **Destructive.** |
+| `tickets_reassign` | Move a sold ticket to another date or ticket type, for a postponement. The QR stays the same, and the buyer isn't notified. **Destructive.** |
 | `events_validators_list` · `events_validators_add` | Door staff who can validate one event's tickets, or assign more |
 | `reports_live_attendance` | Event dates happening now, with check-in progress |
 

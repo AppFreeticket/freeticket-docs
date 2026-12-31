@@ -66,7 +66,7 @@ The session gives access to the buyer's tickets. Store it like a password, and n
 | `POST` | `/customer/tickets/{id}/cancel` | Cancel a purchase that isn't paid yet. A paid one returns `409 REFUND_REQUIRED`: the organizer handles refunds. |
 | `POST` · `GET` | `/customer/purchase-sessions` · `/customer/purchase-sessions/{id}` | Open the buyer's purchase session, and read its state |
 | `POST` | `/customer/purchase-sessions/{id}/release` | Release its seats |
-| `GET` | `/customer/orders` | The purchase left unfinished whose hold is still alive, or `order: null` |
+| `GET` | `/customer/orders?eventDateId=<id>` | The purchase left unfinished for that event date whose hold is still alive, or `order: null` |
 | `POST` | `/customer/orders` | Reserve tickets |
 | `POST` | `/customer/orders/{id}/payment` · `/payment/card` · `/payment/pse` | Open the payment, charge a card, or pay by bank transfer (PSE) |
 | `GET` | `/customer/orders/{id}` | Order status, plus tickets once approved |
@@ -80,7 +80,7 @@ Without an API key, `/customer/membership`, `/customer/membership/charges` and `
 
 ## Tickets and the QR
 
-Each `ticketCode`, the content of the QR, is `null` until the event starts in 72 hours or less. Show a countdown until then. When the organizer voids a ticket, `voidedAt` is set and the code stays `null` for good: show it as voided. A voided ticket is not a refund.
+Each `ticketCode` is `null` until the event starts in 72 hours or less. If you draw the QR yourself, encode the validator URL, not the bare code: `https://admin.appfreeticket.com/dashboard/tickets/validar?code=<ticketCode>`. Before that, show a countdown. When the organizer voids a ticket, `voidedAt` is set and the code stays `null` for good: show it as voided. A voided ticket is not a refund.
 
 ## Buy inside your own site
 
@@ -91,10 +91,10 @@ If a payment link is enough, use [`POST /orders` on the public API](/guides/publ
     `POST /customer/purchase-sessions` with `eventDateId` and a `deviceKey` that identifies the browser. A buyer has one live session at a time, and the latest wins. On a date with a seat map it returns the `holdToken` for the chart and `seatsDeadline`, up to 3 minutes away.
   </Step>
   <Step title="Reserve">
-    `POST /customer/orders` with the header `X-Purchase-Session: <id>` and the body `eventDateId`, one item (`ticketTypeId`, `quantity`, and `seats` on a seated date), `buyer` (name, phone and ID document) and `returnUrl`. Optional: `discountCode`, and `attribution` with the `utm_*` values the buyer arrived with. If `free` is `true` the purchase is already confirmed, so skip the payment.
+    `POST /customer/orders` with the header `X-Purchase-Session: <id>` and the body `eventDateId`, one item (`ticketTypeId`, `quantity`, and `seats` on a seated date), the `holdToken` from the purchase session when you send seats, `buyer` (name, phone and ID document) and `returnUrl`. FreeTicket only uses `returnUrl` when it is on your registered enterprise domain, and ignores it otherwise. Optional: `discountCode`, and `attribution` with the `utm_*` values the buyer arrived with. If `free` is `true` the purchase is already confirmed, so skip the payment.
   </Step>
   <Step title="Pay">
-    `POST /customer/orders/{id}/payment` returns the configuration of the payment widget. With `publicKey`, mount the Mercado Pago Payment Brick and send its token to `/payment/card`, or call `/payment/pse` and redirect to `redirectUrl`. With `apiKey` and `renderMode`, mount the Bold button.
+    Send the same `X-Purchase-Session` header on every payment call. `POST /customer/orders/{id}/payment` returns the configuration of the payment widget. With `publicKey`, mount the Mercado Pago Payment Brick and send its token to `/payment/card`, or call `/payment/pse` and redirect to `redirectUrl`. With `apiKey` and `renderMode`, mount the Bold button.
   </Step>
   <Step title="Confirm">
     Poll `GET /customer/orders/{id}` until `status` is `approved` or `rejected`. `pending` is normal, because some payment methods take a while. Never infer the result from the return URL.

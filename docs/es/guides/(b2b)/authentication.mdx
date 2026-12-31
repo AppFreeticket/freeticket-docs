@@ -149,7 +149,7 @@ curl https://admin.appfreeticket.com/api/v1/me \
 ## Revocar el acceso [#revoke-access]
 
 - Para revocar una integración, revoca su key. Para cerrar la sesión del CLI en una máquina, ejecuta `ft logout` y luego revoca su key "FreeTicket CLI".
-- Para sacar a una persona de un workspace, un `ADMIN` llama a `DELETE /staff/{id}` (`ft staff delete <id>`). Esto cierra sus sesiones en ese workspace sin eliminar su cuenta. Los administradores de un workspace no pueden revocar, volver a invitar ni cambiar el rol de otro administrador o de un dueño de la organización: `403 TARGET_ROLE_FORBIDDEN`. Volver a enviar una invitación a una cuenta que ya está activa devuelve `409 ACCOUNT_ALREADY_ACTIVE`.
+- Para sacar a una persona de un workspace, un `ADMIN` llama a `DELETE /staff/{id}` (`ft staff delete <id>`). Esto le quita el acceso a ese workspace sin eliminar su cuenta. Si es su workspace principal, también se cierran sus sesiones abiertas. Los administradores de un workspace no pueden revocar, volver a invitar ni cambiar el rol de otro administrador o de un dueño de la organización: `403 TARGET_ROLE_FORBIDDEN`. Volver a enviar una invitación a una cuenta que ya está activa devuelve `409 ACCOUNT_ALREADY_ACTIVE`.
 
 ## Mantén tus keys seguras [#keep-keys-safe]
 

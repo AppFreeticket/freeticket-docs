@@ -105,7 +105,9 @@ Aquí `ticketCode` siempre es `null`, porque conocer el id de una orden no debe 
 | `ADDON_SOLD_OUT` | Se agotó un producto que viene con la boleta |
 | `DEMO_ACCOUNT` | El evento es de una cuenta demo, que no recibe pagos reales |
 
-La creación de órdenes tiene límite de tasa por IP, y cada respuesta trae los headers `RateLimit-Policy` y `RateLimit`. Ante un `429`, espera los segundos que indica `Retry-After`. Consulta [Límites de tasa](/guides/conventions#rate-limits).
+Un cuerpo inválido devuelve `422`, y `error.details` nombra cada campo.
+
+El catálogo permite 120 peticiones por minuto por IP, y la creación de órdenes tiene su propio límite. Todas las respuestas, salvo `GET /orders/{id}`, traen los headers `RateLimit-Policy` y `RateLimit`. Ante un `429`, espera los segundos que indica `Retry-After`. Consulta [Límites de tasa](/guides/conventions#rate-limits).
 
 ## Sillas numeradas [#numbered-seats]
 

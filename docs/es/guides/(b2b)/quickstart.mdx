@@ -61,7 +61,7 @@ curl -s -X POST $FT/events \
     "description": "Una noche de música en vivo.",
     "venueId": "'"$VENUE_ID"'",
     "dates": [
-      { "startsAt": "2026-12-12T01:00:00Z", "timezone": "America/Bogota" }
+      { "startsAt": "2027-06-12T01:00:00Z", "timezone": "America/Bogota" }
     ]
   }'
 ```
@@ -90,7 +90,7 @@ curl -s -X POST $FT/ticket-types \
   }'
 ```
 
-Guarda `data.id` como `TICKET_TYPE_ID`. La respuesta también incluye el desglose que ve el comprador (`buyerServiceFee`, `iva`, `buyerTotal`): el precio que el comprador paga realmente por unidad. Define `saleStartsAt` y `saleEndsAt` para abrir y cerrar la venta según un horario. `name` admite hasta 100 caracteres y `price` hasta 9.999.999.999. Los valores fuera de rango devuelven `422`.
+Guarda `data.id` como `TICKET_TYPE_ID`. La respuesta también incluye el desglose que ve el comprador (`buyerServiceFee`, `iva`, `buyerTotal`): el precio que el comprador paga realmente por unidad. Define `saleStartsAt` y `saleEndsAt` para abrir y cerrar la venta según un horario, y `priceStages` para tener hasta 5 precios anteriores. `maxPerCustomer` limita cuántas puede tener un comprador, 6 por defecto. `name` admite hasta 100 caracteres y `price` hasta 9.999.999.999. Los valores fuera de rango devuelven `422`.
 
   </Step>
   <Step title="Publica">
@@ -130,7 +130,7 @@ El `data` de la respuesta trae `orderId`, `reference`, `status` (`pending`), el 
   </Tab>
   <Tab title="Cortesía o venta por fuera (API B2B)">
 
-Registra una venta que ya está saldada, como una cortesía o una venta pagada por fuera de FreeTicket. Se crea como `CONFIRMED` y no se cobra nada:
+Registra una venta que ya está saldada, como una cortesía o una venta pagada por fuera de FreeTicket. Se crea como `CONFIRMED` y al comprador no se le cobra:
 
 ```bash
 curl -s -X POST $FT/sales \
@@ -164,7 +164,7 @@ curl -s "$FT/reports/inventory?eventId=$EVENT_ID" \
   -H "Authorization: Bearer $FT_KEY" -H "X-Workspace-Id: $WS"
 ```
 
-`GET /sales/{id}/tickets` devuelve las boletas individuales de una venta, cada una con su código de boleta.
+`GET /sales/{id}/tickets` devuelve las boletas individuales de una venta, cada una con su código de boleta (`null` salvo que seas `ADMIN` sin límite de secciones).
 
   </Step>
   <Step title="Valida las boletas en la puerta">
