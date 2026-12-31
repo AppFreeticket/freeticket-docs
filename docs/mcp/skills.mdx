@@ -9,8 +9,8 @@ Skills are Markdown files that give an AI agent focused knowledge: which command
 
 | Skill | Teaches the agent to |
 | --- | --- |
-| `freeticket-cli` | Drive `ft`: log in, read and write events, dates, ticket types, sales, plans, venues and staff, publish or cancel events, refund and reassign tickets, reconcile, and export to CSV or JSON |
-| `freeticket-mcp` | Connect to the [MCP server](/mcp), understand its credential layers, and choose the right tool from the [catalog](/mcp/tools) |
+| `freeticket-cli` | Drive `ft`: log in, read and write events, dates, ticket types, sales, plans, venues, staff access and your own site, publish or cancel events, refund and reassign tickets, reconcile, and export to CSV or JSON |
+| `freeticket-mcp` | Connect to the [MCP server](/mcp), understand its credential layers, and choose the right [organizer](/mcp/tools) or [buyer](/mcp/buyer-tools) tool |
 | `freeticket-eventos` | Write and audit events with FreeTicket's rules and voice, using live data from your workspace to recommend improvements |
 
 The skill instructions are in English. Buyer-facing copy from `freeticket-eventos` is written in neutral Spanish.
@@ -60,6 +60,6 @@ For agents that read `AGENTS.md`, or chat assistants without skills, point the a
 | --- | --- |
 | "List my events" / "Export buyers for Saturday" | `freeticket-cli` |
 | "Create an event and publish it" / "Refund sale X" | `freeticket-cli` |
-| "Add FreeTicket to Claude" / "Which tool refunds a sale?" | `freeticket-mcp` |
+| "Add FreeTicket to Claude" / "Which tool shows what a staff member can do?" | `freeticket-mcp` |
 | "Write the description for this event" | `freeticket-eventos` |
 | "Why isn't this event selling?" | `freeticket-eventos`, with live data |

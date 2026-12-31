@@ -35,7 +35,7 @@ Your integration never handles card data. `POST /orders` returns a payment link,
 curl -s "https://appfreeticket.com/api/public/events?q=concierto&city=Bogotá&sort=date_asc"
 ```
 
-Filters: `q`, `city`, `from` and `to` (ISO 8601), `page`, `pageSize` (default 20, up to 50), and `sort` (`date_asc`, `price_asc`, `price_desc`). Each result has a `slug`, its next date, and two "from" prices: `priceFrom` (base) and `buyerTotalFrom` (what the buyer pays for one unit). The catalog is cache-friendly and holds no personal data.
+Filters: `q`, `city`, `from` and `to` (ISO 8601, in Bogotá time when they carry no offset), `page`, `pageSize` (default 20, up to 50), and `sort` (`date_asc`, `price_asc`, `price_desc`). Each result has a `slug`, its next date, and two "from" prices: `priceFrom` (base) and `buyerTotalFrom` (what the buyer pays for one unit). The catalog is cache-friendly and holds no personal data.
 
   </Step>
   <Step title="Check availability">
@@ -83,7 +83,7 @@ curl -s https://appfreeticket.com/api/public/orders/<orderId>
 
 `status` is `pending`, `paid`, `expired` or `cancelled`. While the order is `pending`, `expiresAt` is repeated so you can resume a countdown after a reload. Once it is `paid`, `tickets[]` lists the issued tickets, and the buyer receives them by email.
 
-Each ticket's `ticketCode` stays `null` until the event starts in 72 hours or less, the same rule as the buyer portal. Before that, show when the code becomes available and fetch the order again later.
+`ticketCode` is always `null` here, because knowing an order id must not be enough to read its QR. The buyer gets the QR by email and in their account. To show it in your app, sign the buyer in and use [`GET /customer/tickets`](/guides/buyer-accounts#tickets-and-the-qr). `voidedAt` is set when the organizer voided that ticket.
 
   </Step>
 </Steps>
@@ -97,20 +97,23 @@ Each ticket's `ticketCode` stays `null` until the event starts in 72 hours or le
 | `MEMBERS_ONLY` | The ticket is reserved for members |
 | `NOT_AVAILABLE` | The event or date is not published, or already took place |
 | `EXTERNAL_SALE` | The event sells on another site |
-| `SALE_CLOSED` | Outside the sales window |
+| `SALE_CLOSED` | Outside the sales window, or the organizer paused sales |
 | `QUEUE_REQUIRED` | The date sells through a virtual waiting room. Send the buyer to `details.waitingRoomUrl`, an absolute URL, exactly as given. |
 | `MULTIPLE_ORGS` | The items belong to different organizers |
 | `MIXED_CURRENCY` | The items use different currencies |
 | `SEAT_NOT_AVAILABLE` | A requested seat is already sold or held |
 | `ADDON_SOLD_OUT` | A product bundled with the ticket sold out |
+| `DEMO_ACCOUNT` | The event belongs to a demo account, which takes no real payments |
 
-Order creation is rate-limited per IP, and every response carries `RateLimit-Policy` and `RateLimit` headers. On `429`, wait for the number of seconds in `Retry-After`. See [Rate limits](/guides/conventions#rate-limits).
+An invalid body returns `422`, and `error.details` names each field.
+
+The catalog allows 120 requests per minute per IP, and order creation has its own limit. Every response carries `RateLimit-Policy` and `RateLimit` headers. On `429`, wait for the number of seconds in `Retry-After`. See [Rate limits](/guides/conventions#rate-limits).
 
 ## Numbered seats
 
 For ticket types with assigned seating, availability includes `availableSeats`: the exact label of each free seat. Pass one label per unit in `items[].seats`.
 
-Orders with seats also require a **buyer session**. Send it in the `X-Customer-Session` header, or the browser sends the `ft-customer` cookie. Without a session, the API returns `401 CUSTOMER_SESSION_REQUIRED`. Seats are held with the same expiry as the stock and released if the order isn't paid. Orders with seats are linked to the buyer's account. General admission orders stay anonymous.
+Orders with seats also require a **buyer session**. Send it in the `X-Customer-Session` header, or the browser sends the `ft-customer` cookie. Get one with an email code: see [Buyer accounts](/guides/buyer-accounts#sign-the-buyer-in). Without a session, the API returns `401 CUSTOMER_SESSION_REQUIRED`. Seats are held with the same expiry as the stock and released if the order isn't paid. Orders with seats are linked to the buyer's account. General admission orders stay anonymous.
 
 ## Resend tickets
 
@@ -120,7 +123,7 @@ curl -s -X POST https://appfreeticket.com/api/public/tickets/<ticket-code>/resen
   -d '{ "email": "laura@example.com" }'
 ```
 
-This resends the ticket email to the address used in the purchase. The optional `email` must match it. If the ticket was transferred, only that ticket is resent, to its current holder. The response shows the address masked. Limited to one resend per minute per ticket code.
+This resends the ticket email to the address used in the purchase. The optional `email` must match it. If the ticket was transferred, only that ticket is resent, to its current holder. The response shows the address masked. Limited to 1 resend per minute and 5 per hour per order.
 
 ## Scope
 
@@ -129,4 +132,4 @@ This resends the ticket email to the address used in the purchase. The optional 
 - One order can't mix organizers or currencies.
 - The payment is always completed by a person on FreeTicket's checkout. An agent finds the event and hands over the link.
 
-AI agents can use these same operations as `public_*` tools on the [MCP server](/mcp/tools#public-no-credential), with no account.
+AI agents can use these same operations as `public_*` tools on the [MCP server](/mcp/buyer-tools#public-no-account), with no account.

@@ -28,7 +28,7 @@ ft login                                   # aprueba en el navegador
 ft api-keys create my-integration --scope write
 ```
 
-`ft login` usa el OAuth 2.0 Device Authorization Grant (RFC 8628, `POST /auth/device/code` y `POST /auth/device/token`). Imprime un código corto, abre `https://admin.appfreeticket.com/device` y apruebas donde ya tienes la sesión iniciada. El CLI recibe entonces su propia key, llamada "FreeTicket CLI": `write` por defecto, o `read` si marcas **Read only** en la página de aprobación o ejecutas `ft login --read-only`. Luego, `ft api-keys create` genera una key dedicada para tu integración e imprime el secreto una sola vez. Consulta [Iniciar sesión](/cli/login).
+`ft login` usa el OAuth 2.0 Device Authorization Grant (RFC 8628, `POST /auth/device/code` y `POST /auth/device/token`). Imprime un código corto, abre `https://admin.appfreeticket.com/device` y apruebas donde ya tienes la sesión iniciada. El CLI recibe entonces su propia key, llamada "FreeTicket CLI": `write` por defecto, o `read` si marcas **Solo lectura** en la página de aprobación o ejecutas `ft login --read-only`. Luego, `ft api-keys create` genera una key dedicada para tu integración e imprime el secreto una sola vez. Consulta [Iniciar sesión](/cli/login).
 
 Opcional: `--expires 2027-01-01` define una fecha de vencimiento.
 
@@ -50,6 +50,8 @@ La key en texto plano solo aparece en esta respuesta. `scope` es `read` por defe
 </Tabs>
 
 Lista y revoca keys con `ft api-keys list` y `ft api-keys revoke <id>`, o con `GET /api-keys` y `DELETE /api-keys/{id}`. El listado nunca devuelve secretos, solo `keyPrefix`, `scope`, `lastUsedAt`, `expiresAt` y `revokedAt`.
+
+La key de `ft login` vence a los 90 días, salvo que seas `ADMIN` en todos tus workspaces. Una key generada con otra que vence nunca dura más que ella.
 
 Si tu cuenta todavía no tiene workspace, `GET /me` devuelve `activeWorkspaceId: null` y una lista `workspaces` vacía. Crea uno con `ft workspace create --name "My Venue" --slug my-venue` o `POST /workspaces`. Quedas como su `ADMIN`. Si ya colaboras en el workspace de otra persona, esto devuelve `409 ALREADY_HAS_ACCESS`: pídele al administrador de ese workspace que te agregue.
 
@@ -98,10 +100,12 @@ El scope dice lo que una key *tiene permitido* hacer. El **rol del usuario en el
 | --- | --- |
 | `VIEWER` | Leer eventos, tipos de boleta, listados de ventas, planes, venues y la mayoría de los informes |
 | `STAFF` | Además, el detalle de las ventas, las boletas de una venta, la verificación de acceso de boletas y el check-in en la puerta |
-| `ADMIN` | Además, todas las escrituras, la gestión de staff, exportaciones, liquidaciones, descuentos, webhooks y API keys |
+| `ADMIN` | Además, nombres, teléfonos y documentos de los compradores, códigos de boleta, todas las escrituras, la gestión de staff, exportaciones, liquidaciones, descuentos, webhooks y API keys |
 | `MERCH_MANAGER` | Solo el catálogo de la tienda de merch: productos, fotos y publicación |
 
-El rol se resuelve en cada petición, así que un cambio de rol del usuario aplica sin volver a emitir sus keys. Un rol por debajo del mínimo devuelve `403`. Si el acceso del usuario al workspace venció o no cubre una sección, la API devuelve `403` con `ACCESS_EXPIRED` o `SECTION_FORBIDDEN`.
+Una cuenta también puede estar limitada a algunas **secciones** del panel, como `eventos` o `ventas`. Fuera de ellas recibe `403 SECTION_FORBIDDEN`: sin `ventas`, por ejemplo, no puede leer `/sales`. Un `ADMIN` limitado recibe `null` en nombres, teléfonos, documentos y códigos de boleta, y siempre ve el correo. Consulta el acceso de una persona con `GET /staff/{id}/access` y reemplázalo con `PUT`. Mira [Staff access](/cli/commands#staff-access).
+
+El rol se resuelve en cada petición, así que un cambio de rol del usuario aplica sin volver a emitir sus keys. Un rol por debajo del mínimo devuelve `403`. Si el acceso del usuario al workspace venció, el código es `ACCESS_EXPIRED`. Un workspace eliminado devuelve `401 WORKSPACE_DELETED`.
 
 ## Workspaces [#workspaces]
 
@@ -145,7 +149,7 @@ curl https://admin.appfreeticket.com/api/v1/me \
 ## Revocar el acceso [#revoke-access]
 
 - Para revocar una integración, revoca su key. Para cerrar la sesión del CLI en una máquina, ejecuta `ft logout` y luego revoca su key "FreeTicket CLI".
-- Para sacar a una persona de un workspace, un `ADMIN` llama a `DELETE /staff/{id}` (`ft staff delete <id>`). Esto cierra sus sesiones en ese workspace sin eliminar su cuenta. Solo un `SUPER_ADMIN` puede revocar, volver a invitar o cambiar el rol de un administrador de la plataforma o de un `OWNER`/`ADMIN` de la organización: cualquier otra persona recibe `403 TARGET_ROLE_FORBIDDEN`. Un `SUPER_ADMIN` que revoca a un `OWNER`/`ADMIN` de la organización recibe `409 TARGET_IS_ORG_ADMIN`, porque esa persona conserva el acceso a través de la organización. Volver a enviar una invitación a una cuenta que ya está activa devuelve `409 ACCOUNT_ALREADY_ACTIVE`.
+- Para sacar a una persona de un workspace, un `ADMIN` llama a `DELETE /staff/{id}` (`ft staff delete <id>`). Esto cierra sus sesiones en ese workspace sin eliminar su cuenta. Los administradores de un workspace no pueden revocar, volver a invitar ni cambiar el rol de otro administrador o de un dueño de la organización: `403 TARGET_ROLE_FORBIDDEN`. Volver a enviar una invitación a una cuenta que ya está activa devuelve `409 ACCOUNT_ALREADY_ACTIVE`.
 
 ## Mantén tus keys seguras [#keep-keys-safe]
 

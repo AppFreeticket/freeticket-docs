@@ -11,7 +11,7 @@ Every client uses the same server URL:
 https://mcp.appfreeticket.com/mcp
 ```
 
-When you connect, the client opens a FreeTicket sign-in page. Choose **Continue with FreeTicket**, sign in with your usual account, and approve. The connection reaches every workspace on your account, and there is no key to copy. Tick **Read only** on that page if the assistant should only read. See [Credentials](/mcp/authentication) for the other options.
+When you connect, the client opens a FreeTicket sign-in page. Choose **Continue with FreeTicket**, sign in with your usual account, and approve. The connection reaches every workspace on your account, and there is no key to copy. Tick **Solo lectura** (read only) on that page if the assistant should only read. See [Credentials](/mcp/authentication) for the other options.
 
 <Tabs>
   <Tab title="Claude (claude.ai and desktop)">
@@ -107,16 +107,18 @@ Once connected, ask your assistant:
 - "List my published events and their next dates."
 - "How did sales go in the last 30 days?"
 - "Show inventory for the next event, by ticket type."
+- "What can Ana do in my workspace?"
 - "Find comedy events in Bogotá this month."
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
+| `sales_refund`, `plans_create` or `products_create` is missing | They aren't tools anymore. Use the dashboard, the API or the [CLI](/cli/commands). |
 | Only `public_*` tools appear | You connected to `/mcp/public` |
 | Workspace tools appear but return `401` | The client hasn't completed the sign-in on `/mcp`. Connect or reconnect. |
 | A write tool returns `403` | Your role in that workspace is too low |
-| Write tools are missing | The connection is read-only. Reconnect without **Read only**. |
+| Write tools are missing | The connection is read-only. Reconnect without **Solo lectura**. |
 | A list comes back empty | The connection is pinned to another workspace, or a `workspace` argument narrowed it. Ask the assistant to call `whoami`. |
 | `401` after a while | The key behind the connection was revoked, or the session reached its 90-day limit. Reconnect. |
 | `429` | Too many anonymous requests from your IP. Wait for `Retry-After`. |

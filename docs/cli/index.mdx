@@ -7,9 +7,9 @@ sidebar:
   label: Install
 ---
 
-`ft` is the official FreeTicket CLI, published on npm as [`@freeticket/cli`](https://www.npmjs.com/package/@freeticket/cli). It calls the [B2B API](/guides) and gives you your events, sales, tickets, memberships, venues, staff, settlements and reports from the terminal. Output is a readable table, or JSON and CSV for scripts.
+`ft` is the official FreeTicket CLI, published on npm as [`@freeticket/cli`](https://www.npmjs.com/package/@freeticket/cli). It calls the [B2B API](/guides) and gives you your events, sales, tickets, memberships, venues, staff, settlements, reports and your own site from the terminal. Output is a readable table, or JSON and CSV for scripts.
 
-The CLI is generated from the API's OpenAPI contract, so its parameters and enums match the API.
+The CLI is generated from the API's OpenAPI contract, so its parameters and enums match the API. Operations without their own command are available through [`ft api`](/cli/commands#any-other-operation).
 
 ## Requirements
 
@@ -71,6 +71,8 @@ flags  >  environment variables  >  ~/.freeticket/config.json  >  defaults
 `~/.freeticket/config.json` holds your stored accounts and their credentials, so the CLI writes it atomically with `0600` permissions (readable only by you). `ft config` shows the active configuration with credentials masked. With `FT_API_KEY` set, the CLI uses that single key and ignores the stored accounts.
 
 When a newer version is on npm, `ft` prints an "update available" notice on stderr. It stays quiet with `--json`, `--raw` or `--csv`, outside an interactive terminal, in CI, and when `FT_NO_UPDATE_CHECK` is set. Update with `npm install -g @freeticket/cli@latest`.
+
+Each request tells the API that it comes from the CLI, its version and the command (for example `events list`), never its arguments. No other telemetry is sent.
 
 ## Next
 

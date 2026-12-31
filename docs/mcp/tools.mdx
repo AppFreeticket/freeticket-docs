@@ -1,28 +1,25 @@
 ---
-title: Tool catalog
-description: "Every FreeTicket MCP tool for AI agents, by domain: events, ticket types, sales, check-in, memberships, community, merch, reports, settlements and public ordering."
+title: Organizer tools (B2B)
+description: "Every FreeTicket MCP tool to run an organizer's workspace, by domain: events, ticket types, sales, check-in, memberships, community, merch, reports and settlements."
 seo:
   title: FreeTicket MCP tool catalog
+sidebar:
+  label: "Tools: organizers (B2B)"
 ---
 
-The hosted server exposes up to 200 tools: 6 public tools, 177 workspace tools and 17 buyer tools. Which ones a connection lists depends on its [credentials](/mcp/authentication). Each tool calls one API operation, with the same roles, validation and errors as the [B2B API reference](/reference/v1). Tools marked **destructive** ask for confirmation in clients that support it.
+These 174 tools run an organizer's **workspace**. They need [sign-in](/mcp/authentication#oauth-sign-in), and act with your role. The tools to find and buy tickets are in [Buyer tools](/mcp/buyer-tools). This page matches version 0.27 of the server.
+
+Each tool calls one API operation, with the same roles, validation and errors as the [B2B API reference](/reference/v1). Tools marked **destructive** ask for confirmation in clients that support it. That includes edits that can overwrite or clear stored content.
 
 A read-only connection (OAuth scope `read`) lists only the read tools. Write tools don't appear at all, so reconnect with write access if one is missing.
 
-## Public (no credential)
+## Not available as tools
 
-Available on `/mcp` with or without sign-in, and on `/mcp/public`.
+These stay in the dashboard, the API and the [CLI](/cli/commands), on purpose:
 
-| Tool | Does |
-| --- | --- |
-| `public_events_list` | Search the catalog of published events |
-| `public_events_get` | Event detail by slug |
-| `public_events_availability` | Live stock and buyer prices per date and ticket type. Check it before creating an order. |
-| `public_orders_create` | Create an order and return the payment link for the buyer |
-| `public_orders_get` | Order status (`pending`, `paid`, `expired`, `cancelled`), plus tickets once paid |
-| `public_tickets_resend` | Resend the ticket email to the buyer's original address |
-
-Public ordering covers general admission tickets that are not members-only.
+- **Refunds.** Use `ft sales refund`.
+- **Creating, editing or publishing** membership plans, digital products and courses. Reading and deleting them are tools.
+- **Creating and revoking API keys.** Use `ft api-keys`.
 
 ## Session
 
@@ -37,7 +34,8 @@ Public ordering covers general admission tickets that are not members-only.
 | --- | --- |
 | `events_list` · `events_get` | List events (filters: `q`, `status`) or get one |
 | `events_create` | Create an event with its dates |
-| `events_update` · `events_publish` | Edit an event, or publish a draft |
+| `events_update` | Edit an event. **Destructive.** |
+| `events_publish` | Publish a draft |
 | `events_schedule` | Schedule a draft: publish it at `publishAt`, or publish now with sales opening later |
 | `events_unschedule` | Clear a pending scheduled publication. **Destructive.** |
 | `events_cancel` | Cancel an event and all its dates, keeping its sales and tickets. **Destructive.** |
@@ -62,10 +60,11 @@ Public ordering covers general admission tickets that are not members-only.
 | Tool | Does |
 | --- | --- |
 | `ticket_types_list` · `ticket_types_get` | Ticket types with price breakdown and stock |
-| `ticket_types_create` · `ticket_types_update` | Create one, or change price, stock or visibility. `name` takes up to 100 characters. |
+| `ticket_types_create` | Create one, with optional price stages (up to 5), a limit per buyer, instructions, an image, or a members-only gate |
+| `ticket_types_update` | Change price, stages, stock, limits or visibility. **Destructive.** |
 | `ticket_types_delete` | Delete a ticket type. **Destructive.** |
-| `presale_windows_list` · `presale_windows_create` · `presale_windows_update` | Member presale windows of a ticket type |
-| `presale_windows_delete` | Delete a presale window. **Destructive.** |
+| `presale_windows_list` · `presale_windows_create` | Member presale windows of a ticket type |
+| `presale_windows_update` · `presale_windows_delete` | Change or delete a presale window. **Destructive.** |
 | `ticket_templates_list` · `ticket_templates_create` · `ticket_templates_instantiate` | Reusable ticket type definitions, and creating a ticket type from one |
 | `ticket_templates_update` · `ticket_templates_delete` | Edit (`fields` replaces the whole form) or delete a template. **Destructive.** |
 
@@ -86,11 +85,11 @@ Public ordering covers general admission tickets that are not members-only.
 | Tool | Does |
 | --- | --- |
 | `sales_list` · `sales_get` | List sales with filters, or get one with its items |
-| `sales_tickets` | Individual tickets and attendees of a sale |
+| `sales_tickets` | Individual tickets and attendees of a sale. `voidedAt` marks a voided ticket: it doesn't open the door, and it isn't a refund. |
 | `sales_attempts` | Payment attempt history: why a sale didn't go through |
 | `sales_payment_intents` | Checkout funnel of one event, one journey per visitor |
-| `sales_create` | Record a comp or direct sale |
-| `sales_cancel` · `sales_refund` | Cancel a sale, or refund it whole or by ticket. **Destructive.** |
+| `sales_create` | Issue tickets without checkout, with `seats` for numbered ticket types. With `comp: true` the attendee pays 0, but the organizer is charged a courtesy fee. |
+| `sales_cancel` | Cancel a sale. **Destructive.** |
 | `sales_abandon` | Mark a pending sale whose payment never started as abandoned, releasing its stock. **Destructive.** |
 | `sales_transfer` | Transfer one ticket of a sale to another person. Voids the previous QR. **Destructive.** |
 | `sales_recipient_update` | Correct the recipient of a courtesy sale and resend its tickets. **Destructive.** |
@@ -99,18 +98,20 @@ Public ordering covers general admission tickets that are not members-only.
 
 | Tool | Does |
 | --- | --- |
-| `plans_list` · `plans_get` · `plans_subscribers` | Plans and their members |
-| `plans_create` · `plans_update` | Manage plans |
+| `plans_list` · `plans_get` | Membership plans |
+| `plans_subscribers` | Members of a plan, by `status` |
 | `plans_delete` · `subscriptions_cancel` | Delete a plan, or cancel a subscription. **Destructive.** |
 
 ## Venues, staff and people
 
 | Tool | Does |
 | --- | --- |
-| `venues_list` · `venues_get` · `venues_create` · `venues_update` | Venues |
-| `venues_delete` | Delete a venue. **Destructive.** |
+| `venues_list` · `venues_get` · `venues_create` | Venues. Creating one that already exists in the same city returns the existing venue. |
+| `venues_update` · `venues_delete` | Edit or delete a venue. **Destructive.** |
 | `staff_list` · `staff_get` · `staff_create` · `staff_resend_invite` | Staff with access to the workspace, and their invitations |
-| `staff_update_role` · `staff_access_set` | Change a staff member's role, or replace their access. **Destructive.** |
+| `staff_access_get` | What one person can do in the workspace, with the `revision` that `staff_access_set` takes |
+| `staff_access_set` | Replace everything a person can do. Read their access first and send back what must stay, plus `revision`: if someone changed it in between, you get `409 ACCESS_CHANGED` and nothing is written. **Destructive.** |
+| `staff_update_role` | Change a staff member's role. **Destructive.** |
 | `staff_delete` | Revoke someone's access to the workspace. **Destructive.** |
 | `events_viewers_list` · `events_viewers_add` | People with read-only access to one event's statistics |
 | `events_viewers_delete` | Revoke a viewer's access. **Destructive.** |
@@ -119,9 +120,10 @@ Public ordering covers general admission tickets that are not members-only.
 
 | Tool | Does |
 | --- | --- |
-| `discounts_list` · `discounts_create` · `discounts_update` | Discount codes |
-| `discounts_delete` | Delete a discount code. **Destructive.** |
-| `webhooks_list` · `webhooks_create` | Webhook endpoints. See [Webhooks](/guides/webhooks). |
+| `discounts_list` | Discount codes, by event or active state |
+| `discounts_create` | Create a code. Limit it by events, dates, ticket types or uses per person, or stop it when the event starts. |
+| `discounts_update` · `discounts_delete` | Edit or delete a code. Its events, dates and ticket types can't change. **Destructive.** |
+| `webhooks_list` · `webhooks_create` | Webhook endpoints. Delivery is paused for now. See [Webhooks](/guides/webhooks). |
 | `webhooks_update` · `webhooks_delete` | Repoint or delete a webhook. **Destructive.** |
 
 ## Reports and exports
@@ -129,11 +131,11 @@ Public ordering covers general admission tickets that are not members-only.
 | Tool | Does |
 | --- | --- |
 | `reports_summary` | KPIs for the active workspace |
-| `reports_by_event` | Revenue, tickets sold and availability per event |
+| `reports_by_event` | Revenue, tickets sold and availability per event. Paid tickets and courtesies are counted apart. |
 | `reports_timeseries` | Revenue and tickets over time |
 | `reports_inventory` | Capacity, sold, reserved and available per event, date or ticket type |
-| `reports_financials` | Per-date financial statement and net to settle |
-| `reconciliation` | Payment ↔ sale ↔ invoice reconciliation, flagging mismatches |
+| `reports_financials` | Per-date financial statement and estimated net to settle |
+| `reconciliation` | Payment ↔ sale ↔ invoice reconciliation, flagging mismatches. Filter by event or date. |
 | `reports_export_buyers` · `reports_export_attendees` · `reports_export_subscribers` · `reports_export_reconciliation` | Exports |
 
 ## Settlements
@@ -147,10 +149,10 @@ Public ordering covers general admission tickets that are not members-only.
 
 | Tool | Does |
 | --- | --- |
-| `content_posts` · `content_posts_create` · `content_posts_update` · `content_posts_pin` | Community posts and articles |
-| `content_posts_delete` | Delete a post. **Destructive.** |
-| `content_channels_list` · `content_channels_create` · `content_channels_update` · `content_channels_reorder` | Community channels. Listing creates the default channels on a workspace that has none. |
-| `content_channels_archive` | Archive a channel. **Destructive.** |
+| `content_posts` · `content_posts_create` · `content_posts_pin` | Community posts and articles |
+| `content_posts_update` · `content_posts_delete` | Edit or delete a post. **Destructive.** |
+| `content_channels_list` · `content_channels_create` · `content_channels_reorder` | Community channels. Listing creates the default channels on a workspace that has none, so a read-only connection doesn't have it. |
+| `content_channels_update` · `content_channels_archive` | Edit or archive a channel. **Destructive.** |
 | `content_moderation_queue` · `content_moderation_bans` | Reported comments, and banned members |
 | `content_comments_hide` · `content_comments_unhide` · `content_comments_ignore_reports` | Moderate a reported comment |
 | `content_comments_delete` | Delete a comment and its replies. **Destructive.** |
@@ -158,9 +160,9 @@ Public ordering covers general admission tickets that are not members-only.
 | `content_member_posts_reject` · `content_member_posts_remove` | Reject a pending member post or remove a published one. Neither bans the author. **Destructive.** |
 | `content_members_ban` | Ban a member from the community. **Destructive.** |
 | `content_members_unban` | Lift a ban |
-| `content_meetups_list` · `content_meetups_get` · `content_meetups_create` · `content_meetups_update` · `content_meetups_publish` | Community meetups |
+| `content_meetups_list` · `content_meetups_get` · `content_meetups_create` · `content_meetups_publish` | Community meetups |
 | `content_meetups_rsvp_review` · `content_meetups_attendance` | Approve RSVP requests, and mark attendance |
-| `content_meetups_cancel` | Cancel a meetup. **Destructive.** |
+| `content_meetups_update` · `content_meetups_cancel` | Edit or cancel a meetup. **Destructive.** |
 
 To ban the author of a post, call `content_members_ban` separately.
 
@@ -168,13 +170,14 @@ To ban the author of a post, call `content_members_ban` separately.
 
 | Tool | Does |
 | --- | --- |
-| `content_videos` · `content_videos_update` · `content_videos_set_published` · `content_videos_set_series` | On-demand videos |
+| `content_videos` | On-demand videos |
+| `content_videos_update` · `content_videos_set_published` · `content_videos_set_series` | Edit a video, publish or hide it, or move it to a series. **Destructive.** |
 | `content_videos_delete` | Delete a video and its encoded file. **Destructive.** |
-| `content_series_list` · `content_series_create` · `content_series_update` · `content_series_set_published` | Video series |
-| `content_series_delete` | Delete a series. Its videos stay. **Destructive.** |
+| `content_series_list` · `content_series_create` | Video series |
+| `content_series_update` · `content_series_set_published` · `content_series_delete` | Edit, publish or delete a series. Its videos stay. **Destructive.** |
 | `content_lives` · `content_live_get` · `content_lives_chat` | Live streams, and the chat of one |
-| `content_lives_create` · `content_lives_update` | Create a live stream (returns the stream key), or reschedule it |
-| `content_lives_reset_key` · `content_lives_delete` | Rotate the stream key, or delete the stream. **Destructive.** |
+| `content_lives_create` | Create a live stream. Returns the stream key. |
+| `content_lives_update` · `content_lives_reset_key` · `content_lives_delete` | Edit the stream, rotate its key, or delete it. **Destructive.** |
 | `content_playback_token` | Signed playback token: 1 hour for video, 30 minutes for live. Members-only content also needs a buyer session in the `X-Customer-Session` header. |
 
 `content_lives_create`, `content_lives_reset_key` and `master_qrs_*` return secrets (a stream key, a box-office QR). The tool descriptions tell the agent not to repeat them in the chat unless you ask.
@@ -183,41 +186,44 @@ To ban the author of a post, call `content_members_ban` separately.
 
 | Tool | Does |
 | --- | --- |
-| `products_list` · `products_get` · `products_create` · `products_set_status` | Downloadable products and courses, and publishing them |
-| `products_update` | Edit a product. Sending `modules` replaces the whole course tree. **Destructive.** |
+| `products_list` · `products_get` | Downloadable products and courses, with their sales |
 | `products_delete` | Delete a product. **Destructive.** |
 
-## Website and profile
+## Website, own site and profile
 
 | Tool | Does |
 | --- | --- |
-| `website_get` · `website_set_published` | Website configuration, and listing the public page |
-| `website_put` | Save the website configuration. Full replacement. **Destructive.** |
-| `organization_profile_get` · `organization_profile_update` | Workspace profile: artist data, photos, contact and social links |
-| `organization_update` · `organization_analytics_update` | Public name and images, and the brand's own GA4 measurement ID |
+| `website_get` | Configuration of the workspace's page on FreeTicket |
+| `website_put` · `website_set_published` | Save that configuration (full replacement), or list and unlist the page. **Destructive.** |
+| `site_get` | Configuration of the workspace's **own site**, on its own domain. `404` when it has none. |
+| `site_put` | Edit that site in two calls. The first saves nothing and returns the changes and a `confirmToken`. Only the same body with that token is saved. **Destructive.** |
+| `organization_profile_get` | Workspace profile: artist data, photos, contact and social links |
+| `organization_profile_update` | Edit the profile, including the public address. Social links take a handle, `@handle` or URL of that network. Spotify takes its URL or artist id. **Destructive.** |
+| `organization_update` · `organization_analytics_update` | Public name and images, and the brand's own GA4 measurement ID. **Destructive.** |
 
 ## Box-office QR codes
 
 | Tool | Does |
 | --- | --- |
-| `master_qrs_list` · `master_qrs_create` · `master_qrs_update` · `master_qrs_set_active` | Master box-office QR codes |
-| `master_qrs_delete` | Delete a QR. The printed code stops working. **Destructive.** |
+| `master_qrs_list` · `master_qrs_create` · `master_qrs_set_active` | Master box-office QR codes |
+| `master_qrs_update` · `master_qrs_delete` | Edit a QR, or delete it. A deleted QR stops working on printed material. **Destructive.** |
 
 ## Merch store
 
 | Tool | Does |
 | --- | --- |
 | `merch_catalog` | The brand's public merch catalog. Needs an enterprise service API key. |
-| `merch_products_list` · `merch_products_create` · `merch_products_set_status` | Merch products, created as drafts, and publishing them |
-| `merch_products_set_images` | Replace a product's photos. **Destructive.** |
-| `merch_orders_lookup` · `customer_merch_orders` | A buyer's merch order by code, or all their orders. Need an enterprise service API key **and** a buyer session. |
+| `merch_products_list` · `merch_products_create` | Merch products, created as drafts |
+| `merch_products_set_status` · `merch_products_set_images` | Publish or hide a product, or replace its photos. **Destructive.** |
 
-## Waitlist
+## Landing forms and waitlist
 
 | Tool | Does |
 | --- | --- |
 | `waitlist_list` | Per-city waitlist entries of the workspace's landing |
 | `waitlist_join` | Add a person to a per-city waitlist. Needs an enterprise service API key. |
+| `raffles_get` | Definition of a raffle or sign-up form: fields and consents. Needs an enterprise service API key. |
+| `courtesy_requests_create` | Register a request for a courtesy invitation. Needs an enterprise service API key. |
 
 ## Credentials
 
@@ -225,35 +231,12 @@ To ban the author of a post, call `content_members_ban` separately.
 | --- | --- |
 | `api_keys_list` | Audit which API keys exist and when they were last used. Never returns secrets. |
 
-Creating and revoking keys is not available as a tool. Use the [CLI](/cli/commands#api-keys) or the API.
-
-## Buyer (customer session)
-
-These 17 tools act on behalf of one signed-in buyer. They appear only when the connection carries a buyer session in the `X-Customer-Session` header (`FT_CUSTOMER_SESSION` over stdio). The session is never a tool argument. See [Credentials](/mcp/authentication#buyer-sessions).
-
-| Tool | Does |
-| --- | --- |
-| `customer_me` · `customer_profile` · `customer_profile_update` | The buyer's account and profile |
-| `customer_tickets` · `customer_ticket_get` | The buyer's tickets |
-| `customer_ticket_cancel` | Cancel one of the buyer's tickets. **Destructive.** |
-| `customer_order_pending` · `customer_order_get` | The buyer's pending order |
-| `customer_order_release` | Release the pending order and its stock. **Destructive.** |
-| `customer_membership` · `customer_subscribe` | The buyer's membership, or subscribe to a plan. `customer_membership` takes `workspaceId`. |
-| `customer_subscription_cancel` | Cancel the buyer's subscription. Takes `workspaceId`. **Destructive.** |
-| `customer_addresses_list` · `customer_addresses_create` · `customer_addresses_update` | Saved shipping addresses, up to 10 |
-| `customer_addresses_delete` | Delete a saved address. **Destructive.** |
-| `customer_logout` | End the buyer session |
-
-## Platform staff
-
-A separate set of `admin_*` tools manages the platform itself. They are only available on a local stdio server started with `FT_ADMIN_SESSION`. The hosted server never exposes them.
-
 ## Output and errors
 
 - Responses are compact JSON, capped at 25,000 characters. When a list doesn't fit, it is cut by whole items and carries `truncated: { shown, total, field, hint }`, with `page.nextCursor` set to `null`. To continue without skipping rows, repeat the same call with the same `cursor` and `limit` set to `shown`.
 - `sales_list`, `sales_tickets`, `sales_attempts`, `reports_export_buyers` and `reports_export_attendees` return trimmed rows by default. Pass `verbose: true` for the full row.
 - `limit` is a number from 1 to 100.
-- Errors keep the API's `error.code` and add `status`, `retryable`, a `hint` with the next step and, after a `429`, `retryAfterSeconds`.
+- Errors keep the API's `error.code` and add `status`, `retryable`, a `hint` with the next step for that code and, after a `429`, `retryAfterSeconds`.
 
 ## Rendered results
 

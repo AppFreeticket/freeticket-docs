@@ -5,13 +5,13 @@ seo:
   title: Event ticketing API, CLI and MCP server
 ---
 
-FreeTicket is a ticketing platform for live events in Colombia and Latin America. Organizers, venues and artists use it to publish events, sell tickets with QR codes, run memberships and check people in at the door. Everything the dashboard does is also available to code, through four surfaces that share one OpenAPI 3.1 contract:
+FreeTicket is a ticketing platform for live events in Colombia and Latin America. Organizers, venues and artists use it to publish events, sell tickets with QR codes, run memberships and check people in at the door. You can work with it from code on two sides: as an **organizer** running a workspace (B2B), or for a **buyer** who wants tickets (B2C).
 
 <CardGroup cols={2}>
-  <Card title="B2B REST API" href="/guides" icon="code">
+  <Card title="B2B REST API: organizers" href="/guides" icon="code">
     `/api/v1` with an API key: events, ticket types, sales, refunds, check-in, memberships, reports and settlements.
   </Card>
-  <Card title="Public storefront API" href="/guides/public-api" icon="store">
+  <Card title="Public API: buyers (B2C)" href="/guides/public-api" icon="store">
     `/api/public`, no key: published events, live availability, orders with a payment link, and ticket resend.
   </Card>
   <Card title="CLI" href="/cli" icon="terminal">
@@ -28,6 +28,7 @@ FreeTicket is a ticketing platform for live events in Colombia and Latin America
 | --- | --- |
 | Integrate FreeTicket into your own backend or website | [B2B REST API](/guides) |
 | Sell tickets from your own storefront or chatbot, without an account | [Public storefront API](/guides/public-api) |
+| Show a buyer their tickets, or sell numbered seats | [Buyer accounts](/guides/buyer-accounts) |
 | Run one-off operations or shell scripts against your workspace | [CLI](/cli) |
 | Ask an AI assistant about your events, sales and reports, or let it operate them | [MCP server](/mcp) |
 | Teach a coding agent FreeTicket's commands, tools and product rules | [Agent skills](/mcp/skills) |
@@ -58,7 +59,7 @@ Both references are generated from the OpenAPI 3.1 contracts the platform serves
   <Card title="B2B API reference" href="/reference/v1" icon="book-open">
     Events, dates, ticket types, sales, tickets, memberships, venues, staff, reports, settlements, discounts, webhooks, content, workspaces and API keys, plus products, merch, waitlist, website and organization settings, artists and lineups, and the headless site endpoints: site configuration, raffles and forms, courtesy requests, newsletter, buyer community and live chat.
   </Card>
-  <Card title="Public API reference" href="/reference/public" icon="globe">
+  <Card title="B2C API reference" href="/reference/public" icon="globe">
     Anonymous event catalog, live availability, orders and ticket resend.
   </Card>
 </CardGroup>

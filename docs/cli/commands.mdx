@@ -1,11 +1,11 @@
 ---
 title: Command reference
-description: Every FreeTicket CLI command grouped by resource, from events and sales to check-in, refunds, settlements and exports, with flags and minimum roles.
+description: Every FreeTicket CLI command grouped by resource, from events and sales to check-in, staff access, your own site, settlements and exports, with flags and minimum roles.
 seo:
   title: FreeTicket CLI command reference
 ---
 
-Each command calls one [B2B API](/reference/v1) operation and needs the same minimum role in the target workspace. This page matches `@freeticket/cli` 0.15. Run `ft <command> --help` for the exact flags of your installed version.
+Each command calls one [B2B API](/reference/v1) operation and needs the same minimum role in the target workspace. This page matches `@freeticket/cli` 0.18. Run `ft <command> --help` for the exact flags of your installed version.
 
 ## Shared flags
 
@@ -22,7 +22,7 @@ Each command calls one [B2B API](/reference/v1) operation and needs the same min
 | `--full` | Lists | Show every field |
 | `--csv` | Lists and reports | CSV output |
 | `--data <json>` | Writes | Request body: inline JSON or `@file.json` |
-| `--yes` | Deletes and cancels | Skip the confirmation prompt |
+| `--yes` | Deletes, cancels, `site update`, `staff set-access`, `ft api` writes | Skip the confirmation prompt |
 
 Write commands take the same JSON body the API does. The [API reference](/reference/v1) documents every field.
 
@@ -63,6 +63,22 @@ ft events create --data '{
 }'
 ```
 
+## Your own site
+
+For workspaces with their own site, on their own domain.
+
+| Command | Role | Purpose |
+| --- | --- | --- |
+| `ft site get` | VIEWER | Configuration and public identity of the site |
+| `ft site update --data <json>` | ADMIN | Save the site. Shows what changes and asks first. |
+
+`config` is replaced **whole**: a field you leave out is removed or goes back to its default. `identity` (bio and social links) is partial. Start from the current file:
+
+```bash
+ft site get --json > site.json
+ft site update --data @site.json
+```
+
 ## Ticket types
 
 | Command | Role | Purpose |
@@ -70,8 +86,12 @@ ft events create --data '{
 | `ft ticket-types list` | VIEWER | Filter with `--event-date-id <id>` |
 | `ft ticket-types get <id>` | VIEWER | One ticket type, with price breakdown and stock |
 | `ft ticket-types create --data <json>` | ADMIN | Create a ticket type on an event date |
-| `ft ticket-types update <id> --data <json>` | ADMIN | Update price, capacity, sales window… |
+| `ft ticket-types update <id> --data <json>` | ADMIN | Update price, price stages, capacity, limits, sales window… |
 | `ft ticket-types delete <id>` | ADMIN | Delete (soft delete) |
+
+Besides price and capacity, the body takes `priceStages` (up to 5 stages before the final price), `maxPerCustomer`, `instructions`, `imageUrl`, `sortOrder`, and `membersOnlyEnabled` with `membersOnlyPlanId`.
+
+On a seated event, assigning a new `seatsioCategoryKey` limits `capacity` to the seats of that zone. If the seat map can't be read, the ticket type is saved and `warnings[]` carries `SEAT_MAP_UNREADABLE`.
 
 ## Sales
 
@@ -79,11 +99,17 @@ ft events create --data '{
 | --- | --- | --- |
 | `ft sales list` | VIEWER | Filters: `--status`, `--channel`, `--event`, `--event-date`, `--reference`, `--buyer`, `--from`, `--to` |
 | `ft sales get <id>` | STAFF | One sale with its items |
-| `ft sales tickets <id>` | STAFF | The individual tickets of a sale |
+| `ft sales tickets <id>` | STAFF | The individual tickets of a sale. A ticket with `voidedAt` was voided and doesn't open the door. |
 | `ft sales attempts <id>` | STAFF | Payment attempt history: why a sale didn't go through |
 | `ft sales create --data <json>` | ADMIN | Record a comp or offline sale, created as `CONFIRMED` |
 | `ft sales cancel <id>` | ADMIN | Cancel and release the stock |
 | `ft sales refund <id>` | ADMIN | Refund the sale, or some of its tickets |
+
+Buyer names, phones, documents and ticket codes depend on your access: they are `null` for `VIEWER`, `STAFF`, and an `ADMIN` limited to some sections. The email is always there.
+
+:::note
+With `"comp": true` the attendee pays 0, but the organizer is charged a courtesy fee per ticket plus VAT, deducted from the settlement. The response has it in `serviceFee` and `iva`.
+:::
 
 Sale statuses are `PENDING`, `CONFIRMED`, `ABANDONED`, `CANCELLED` and `REFUNDED`. Channels are `WEB`, `MOBILE`, `POS` and `ADMIN`.
 
@@ -121,7 +147,7 @@ The ticket keeps its code and original price, and the buyer isn't notified: run 
 | Command | Role | Purpose |
 | --- | --- | --- |
 | `ft plans list` · `get <id>` | VIEWER | Membership plans |
-| `ft plans create` · `update <id>` · `delete <id>` | ADMIN | Manage plans (`--data <json>`) |
+| `ft plans create` · `update <id>` · `delete <id>` | ADMIN | Manage plans (`--data <json>`). `benefitDiscount` needs `benefitDiscountPct` (1 to 100), and `benefitFreeTicket` needs `benefitFreeTicketQty` (1 to 50). |
 | `ft plans subscribers <id>` | ADMIN | Members of a plan |
 | `ft subscriptions cancel <id>` | ADMIN | Cancel a subscription |
 
@@ -133,12 +159,49 @@ The ticket keeps its code and original price, and the buyer isn't notified: run 
 | `ft venues create` · `update <id>` · `delete <id>` | ADMIN | Manage venues |
 | `ft staff list` | ADMIN | Staff with access to the workspace. `--workspace-ids <a,b>` reads up to 25 workspaces in one call. |
 | `ft staff get <id>` | ADMIN | One staff member |
-| `ft staff create --data <json>` | ADMIN | Add a staff user |
-| `ft staff set-role <id> --data '{"role":"STAFF"}'` | ADMIN | Change a staff member's role |
+| `ft staff create --data <json>` | ADMIN | Invite a person, with `name` and `email` |
+| `ft staff set-role <id> --data '{"role":"STAFF"}'` | ADMIN | Change a staff member's role: `ADMIN`, `STAFF`, `VIEWER` or `MERCH_MANAGER` |
+| `ft staff get-access <id>` | ADMIN | What a person can do in the workspace, with its `revision` |
+| `ft staff set-access <id> --data <json>` | ADMIN | Replace everything a person can do. See [Staff access](#staff-access). |
 | `ft staff delete <id>` | ADMIN | Revoke their access to this workspace. Their account and other workspaces stay. |
 | `ft discounts list` | ADMIN | Discount codes. Filters: `--event <id>`, `--active <true\|false>` |
-| `ft discounts create` · `update <id>` · `delete <id>` | ADMIN | Manage discount codes |
-| `ft webhooks list` · `create` · `update <id>` · `delete <id>` | ADMIN | Webhook endpoints. `update` keeps the signing secret. See [Webhooks](/guides/webhooks). |
+| `ft discounts create` · `update <id>` · `delete <id>` | ADMIN | Manage discount codes. See [Discount limits](#discount-limits). |
+| `ft webhooks list` · `create` · `update <id>` · `delete <id>` | ADMIN | Webhook endpoints. `update` keeps the signing secret. Delivery is paused for now. See [Webhooks](/guides/webhooks). |
+
+### Staff access
+
+`set-access` **replaces** what the person can do, so read it first and send back everything that must stay:
+
+```bash
+ft staff get-access <id>
+ft staff set-access <id> --data '{"accessType":"personalizado","sections":["eventos","ventas"],"expiresAt":"2027-03-31","revision":"<from get-access>"}'
+```
+
+| Field | Values |
+| --- | --- |
+| `accessType` | `admin` (everything), `validador` (tickets at the door), `personalizado` (only `sections`) or `lectura` (statistics of some events) |
+| `sections` | `inicio`, `eventos`, `validar`, `ventas`, `membresias`, `contenido`, `productos`, `pagina_web`, `comunicacion`, `informes`, `liquidaciones`, `tienda`, `perfil` |
+| `validatorEventIds` | Events they can validate. Left out or empty: all of them. |
+| `viewerEventIds` | Events they can see, with `lectura` |
+| `expiresAt` | `YYYY-MM-DD`. Left out or `null`: permanent. |
+| `revision` | If someone changed the access after you read it, you get `409 ACCESS_CHANGED` and nothing is written |
+
+:::warning
+Leaving a field out can give **more** access. Without `validatorEventIds` the person validates every event, and without `expiresAt` the access never ends.
+:::
+
+### Discount limits
+
+```bash
+ft discounts create --data '{"code":"VIP20","type":"PERCENT","value":20,"eventIds":["<id>"],"maxUsesPerCustomer":1}'
+```
+
+- `eventIds` limits the code to some events. Without it, the code works on the whole workspace.
+- `eventDateIds` and `ticketTypeIds` narrow those events, so they need the event too.
+- `maxUsesPerCustomer` caps the purchases per person, and `untilEventStart` stops the code when the date starts.
+- A `PERCENT` value goes from 1 to 100, and `endsAt` must be later than `startsAt`.
+
+`update` can't change the events, dates or ticket types of a code. Creating codes is not included in the Spark plan (`403 FEATURE_LOCKED`).
 
 ## Reports and exports
 
@@ -151,9 +214,11 @@ The ticket keeps its code and original price, and the buyer isn't notified: run 
 | `ft reports financials` | ADMIN | Per-date financial statement: gross, costs and net to settle. `--event`, `--past` |
 | `ft reports reconciliation --from <date> --to <date>` | ADMIN | Payment ↔ sale ↔ invoice reconciliation. `--match`, `--provider`, `--page`, `--page-size` |
 | `ft reports export buyers` | ADMIN | One row per sale. `--event`, `--event-date`, `--from`, `--to`, `--status` |
-| `ft reports export attendees` | ADMIN | One row per ticket, with the same filters |
+| `ft reports export attendees` | ADMIN | One row per ticket, with the same filters. `ticketKind` tells paid from courtesy. |
 | `ft reports export subscribers` | ADMIN | Membership subscribers |
 | `ft reports export reconciliation --from <date> --to <date>` | ADMIN | Reconciliation export |
+
+Reports count paid tickets and courtesies apart: `ticketsSold` is paid only, `courtesyTickets` has the rest, and the buyers export leaves courtesies out. In `by-event` and `timeseries`, `--from` and `--to` need a UTC instant such as `2026-12-01T00:00:00Z`.
 
 Exports return up to 5,000 rows. Add `--csv` for spreadsheets.
 
@@ -193,6 +258,12 @@ ft merch products create --name "Camiseta gira 2026" --price 90000 --sizes S,M,L
 | --- | --- | --- |
 | `ft courtesy-requests create --data <json>` | Enterprise service key | Request a courtesy invitation from an enterprise landing. One per email: a resubmit returns `409`. See [Headless sites](/guides/headless-sites#courtesy-requests). |
 
+## Raffles and forms
+
+| Command | Credential | Purpose |
+| --- | --- | --- |
+| `ft raffles get <slug>` | Enterprise service key | Definition of a raffle or sign-up form: `kind`, `status`, fields and consents. See [Headless sites](/guides/headless-sites#raffles-and-forms). |
+
 ## Content
 
 | Command | Purpose |
@@ -210,3 +281,23 @@ ft merch products create --name "Camiseta gira 2026" --price 90000 --sizes S,M,L
 | `ft api-keys create <name>` | ADMIN | Mint a key. `--scope read\|write` (default `read`), `--expires <iso>`. The secret is shown once. |
 | `ft api-keys list` | VIEWER | Your keys, without secrets |
 | `ft api-keys revoke <id>` | VIEWER | Revoke one of your keys |
+
+## Any other operation
+
+`ft api` calls any operation of the B2B API with your stored credentials and workspace, including the ones without their own command:
+
+```bash
+ft api --list raffles                                  # find operations
+ft api GET /sales -q status=CONFIRMED -q limit=50
+ft api POST /events/<id>/schedule -d '{"publishAt":"2027-01-15T15:00:00Z"}'
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--list` | List the operations. Add a word to filter them. |
+| `-q, --query <name=value>` | Query parameter, repeatable |
+| `-H, --header <name:value>` | Extra header, repeatable, such as `Idempotency-Key` or `X-Customer-Session` |
+| `-d, --data <json>` | JSON body: inline or `@file.json` |
+| `--yes` | Skip the confirmation on writes |
+
+The path is checked against the contract bundled with your version of the CLI, so update `ft` if a new operation is missing. A download prints `{ "url": … }`.

@@ -111,7 +111,7 @@ RateLimit: "<policy>";r=<remaining>;t=<seconds until reset>
 
 | API | Endpoints with RateLimit headers |
 | --- | --- |
-| Public | `POST /orders` (per client IP), `POST /tickets/{code}/resend` (1 per minute per ticket code) |
+| Public | `GET /events`, `/events/{slug}` and `/events/{slug}/availability` (120 per minute per client IP, shared), `POST /orders` (per client IP), `POST /tickets/{code}/resend` (1 per minute and 5 per hour per order) |
 | B2B | `POST /auth/signup`, `POST /customer/auth/request` and `/verify` (per client IP), the buyer-session order and purchase-session endpoints under `/customer`, and the buyer community endpoints under `/customer/community/*` (per key and per buyer) |
 
 Other endpoints can answer `429` without these headers. The counters are fixed windows kept per server instance, so treat the numbers as pacing hints, not as an account quota.
@@ -125,6 +125,8 @@ Honor `Retry-After`, back off exponentially on repeated `429`s, and don't retry 
 - **Public API.** `/api/public` is pre-1.0 and has no version in the path, so a minor version there may include a breaking change. A patch never does.
 - **Deprecation signals.** A deprecated operation is marked `deprecated: true` in the contract, and its responses carry `Deprecation` (RFC 9745), `Sunset` (RFC 8594, the HTTP date after which it may stop working) and `Link: <https://appfreeticket.com/desarrolladores>; rel="deprecation"`.
 - **Notice period.** At least 6 months between the first `Deprecation` header and the `Sunset` date on `/api/v1`, and at least 90 days on `/api/public`.
+
+A few minor versions of `/api/v1` changed the meaning of a field or made it nullable. They are listed at the top of the [B2B reference](/reference/v1), so check it before you upgrade a client.
 
 No operation is deprecated today. Log any `Deprecation` header your client receives, so you hear about it before the sunset.
 
@@ -149,6 +151,6 @@ Send one on every sale your client might retry, for example after a timeout. A k
 
 ## Dates, money and time zones
 
-- Timestamps are ISO 8601. Responses are in UTC. Send UTC (`Z`) or an explicit offset.
+- Timestamps are ISO 8601. Responses are in UTC. Send UTC with `Z`, which every endpoint accepts.
 - Each event date carries an IANA `timezone`, `America/Bogota` by default. Use it when you display local times.
 - Amounts are plain numbers in the resource's `currency`, usually `COP`. Don't assume cents.
